@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>◤PG◢ E-SPORTS — Operator Cockpit</title>
 <link rel="icon" href="/assets/pg-logo.svg">
 <style>
@@ -15,8 +15,8 @@
   --line:rgba(255,255,255,.075);
   --line-hi:rgba(125,211,252,.22);
   --text:#e8f6fb;
-  --dim:#8aa7b8;
-  --muted:#567485;
+  --dim:#a9c2d0;
+  --muted:#9fb6c4;
   --cyan:#22d3ee;
   --cyan-2:#67e8f9;
   --blue:#60a5fa;
@@ -39,31 +39,8 @@ body{
   -webkit-font-smoothing:antialiased;
   overflow-x:hidden;
 }
-body::before{
-  content:"";
-  position:fixed;
-  inset:0;
-  z-index:0;
-  background:
-    radial-gradient(ellipse 52% 40% at 8% 4%, rgba(34,211,238,.1), transparent 62%),
-    radial-gradient(ellipse 46% 38% at 96% 12%, rgba(59,130,246,.09), transparent 60%),
-    radial-gradient(ellipse 48% 42% at 70% 100%, rgba(52,211,153,.055), transparent 62%),
-    linear-gradient(160deg,#04080d 0%,#060e17 52%,#04090f 100%);
-  pointer-events:none;
-}
-body::after{
-  content:"";
-  position:fixed;
-  inset:0;
-  z-index:0;
-  background-image:
-    linear-gradient(rgba(125,211,252,.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(125,211,252,.025) 1px, transparent 1px);
-  background-size:72px 72px;
-  mask-image:radial-gradient(ellipse 80% 65% at 50% 30%, #000 0%, transparent 78%);
-  -webkit-mask-image:radial-gradient(ellipse 80% 65% at 50% 30%, #000 0%, transparent 78%);
-  pointer-events:none;
-}
+
+
 button,input,select,textarea{font-family:inherit}
 button{cursor:pointer}
 svg{display:block}
@@ -80,20 +57,14 @@ svg{display:block}
   z-index:120;
   display:flex;
   flex-direction:column;
-  background:
-    linear-gradient(180deg, rgba(8,16,25,.97), rgba(4,9,15,.98));
+  background:#0b141e;
   border-right:1px solid var(--line);
   padding:20px 14px 16px;
   overflow-y:auto;
   scrollbar-width:thin;
   scrollbar-color:rgba(125,211,252,.16) transparent;
 }
-.sidebar::before{
-  content:"";
-  position:absolute;
-  top:0;left:18px;right:18px;height:1px;
-  background:linear-gradient(90deg, transparent, rgba(103,232,249,.55), transparent);
-}
+
 .brand{
   display:flex;
   align-items:center;
@@ -105,7 +76,7 @@ svg{display:block}
 }
 .brand img{
   width:38px;height:38px;flex:0 0 auto;
-  filter:drop-shadow(0 0 12px rgba(34,211,238,.28));
+  );
 }
 .brand-copy{min-width:0;flex:1}
 .brand-name{
@@ -117,24 +88,13 @@ svg{display:block}
 }
 .brand-name span{color:var(--cyan-2)}
 .brand-tag{
-  font-size:9px;
+  font-size:11px;
   font-weight:700;
-  letter-spacing:.2em;
-  text-transform:uppercase;
+  letter-spacing:.05em;
+  text-transform:none;
   color:var(--muted);
   margin-top:3px;
-}
-.brand-pill{
-  font-family:var(--mono);
-  font-size:8px;
-  font-weight:700;
-  letter-spacing:.1em;
-  color:var(--cyan-2);
-  border:1px solid rgba(34,211,238,.24);
-  background:rgba(34,211,238,.07);
-  border-radius:5px;
-  padding:3px 5px;
-  flex:0 0 auto;
+  white-space:nowrap;
 }
 .nav{
   display:flex;
@@ -144,21 +104,22 @@ svg{display:block}
 }
 .nav-label{
   font-family:var(--mono);
-  font-size:9px;
-  letter-spacing:.18em;
-  text-transform:uppercase;
+  font-size:11px;
+  letter-spacing:.05em;
+  text-transform:none;
   color:var(--muted);
   padding:8px 12px 6px;
 }
 .nav-item{
+  text-decoration:none;
   display:flex;
   align-items:center;
   gap:10px;
   width:100%;
-  height:42px;
+  height:44px;
   padding:0 12px;
   border:1px solid transparent;
-  border-radius:11px;
+  border-radius:12px;
   background:transparent;
   color:var(--dim);
   font-size:13px;
@@ -170,7 +131,7 @@ svg{display:block}
 .nav-item svg{width:17px;height:17px;flex:0 0 auto;opacity:.8}
 .nav-item:hover{background:rgba(255,255,255,.035);color:var(--text)}
 .nav-item.active{
-  background:linear-gradient(90deg, rgba(34,211,238,.13), rgba(34,211,238,.035));
+  background:rgba(34,211,238,.10);
   border-color:rgba(34,211,238,.18);
   color:#f2fcff;
 }
@@ -181,13 +142,12 @@ svg{display:block}
   width:3px;
   border-radius:0 4px 4px 0;
   background:var(--cyan);
-  box-shadow:0 0 14px rgba(34,211,238,.85);
-}
+  }
 .nav-item.active svg{color:var(--cyan-2);opacity:1}
 .nav-badge{
   margin-left:auto;
   font-family:var(--mono);
-  font-size:9px;
+  font-size:11px;
   font-weight:700;
   color:var(--cyan-2);
   background:rgba(34,211,238,.09);
@@ -215,15 +175,14 @@ svg{display:block}
 .health-meta{
   margin-top:6px;
   font-family:var(--mono);
-  font-size:9.5px;
+  font-size:11px;
   color:var(--muted);
   line-height:1.5;
 }
 .live-dot{
   width:7px;height:7px;border-radius:50%;flex:0 0 auto;
   background:var(--green);
-  box-shadow:0 0 10px rgba(52,211,153,.9);
-  animation:pulseDot 2.2s ease-in-out infinite;
+    animation:pulseDot 2.2s ease-in-out infinite;
 }
 @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.85)}}
 .operator-box{
@@ -236,10 +195,10 @@ svg{display:block}
   padding:9px 10px;
 }
 .op-avatar{
-  width:32px;height:32px;border-radius:9px;
-  background:linear-gradient(135deg,#0e7490,#1d4ed8);
+  width:32px;height:32px;border-radius:8px;
+  background:#155e75;
   display:flex;align-items:center;justify-content:center;
-  font-family:var(--mono);font-size:10px;font-weight:800;color:#ecfeff;
+  font-family:var(--mono);font-size:11px;font-weight:800;color:#ecfeff;
   flex:0 0 auto;
 }
 .op-copy{min-width:0;flex:1}
@@ -248,14 +207,13 @@ svg{display:block}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .op-copy span{
-  display:block;font-family:var(--mono);font-size:8.5px;
+  display:block;font-family:var(--mono);font-size:11px;
   color:var(--muted);letter-spacing:.06em;margin-top:2px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .sidebar-scrim{
   position:fixed;inset:0;z-index:110;
   background:rgba(2,6,10,.68);
-  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
   opacity:0;pointer-events:none;transition:opacity .2s;
 }
 .sidebar-scrim.show{opacity:1;pointer-events:auto}
@@ -278,16 +236,14 @@ svg{display:block}
   padding:14px 28px;
   background:rgba(4,10,16,.78);
   border-bottom:1px solid var(--line);
-  -webkit-backdrop-filter:blur(20px) saturate(140%);
-  backdrop-filter:blur(20px) saturate(140%);
 }
 .tb-left{display:flex;align-items:center;gap:12px;min-width:0}
 .menu-btn{display:none}
 .crumb{
   font-family:var(--mono);
-  font-size:9.5px;
-  letter-spacing:.16em;
-  text-transform:uppercase;
+  font-size:11px;
+  letter-spacing:.05em;
+  text-transform:none;
   color:var(--muted);
   margin-bottom:3px;
 }
@@ -312,23 +268,23 @@ svg{display:block}
   white-space:nowrap;
 }
 .sync-pill em{
-  font-style:normal;font-family:var(--mono);font-size:10px;
+  font-style:normal;font-family:var(--mono);font-size:11px;
   color:var(--cyan-2);
 }
-.sync-pill.offline .live-dot{background:var(--red);box-shadow:0 0 10px rgba(248,113,113,.8)}
+.sync-pill.offline .live-dot{background:var(--red)}
 .sync-pill.offline em{color:var(--red)}
 .icon-btn{
-  width:36px;height:36px;
+  width:44px;height:44px;
   border-radius:10px;
   border:1px solid rgba(255,255,255,.08);
   background:rgba(255,255,255,.03);
   color:var(--dim);
   display:inline-flex;align-items:center;justify-content:center;
-  transition:all .16s;
+  transition:background-color .16s,border-color .16s,color .16s,transform .16s,opacity .16s;
   flex:0 0 auto;
 }
 .icon-btn:hover{color:var(--text);border-color:rgba(34,211,238,.3);background:rgba(34,211,238,.06)}
-.icon-btn.tiny{width:29px;height:29px;border-radius:8px}
+.icon-btn.tiny{width:36px;height:36px;border-radius:8px}
 .icon-btn svg{width:16px;height:16px}
 .icon-btn.tiny svg{width:13px;height:13px}
 .icon-btn.spinning svg{animation:spin .9s linear infinite}
@@ -341,7 +297,7 @@ svg{display:block}
   font-size:12.5px;font-weight:700;
   color:var(--text);
   background:rgba(255,255,255,.05);
-  transition:all .16s;
+  transition:background-color .16s,border-color .16s,color .16s,transform .16s,opacity .16s;
   white-space:nowrap;
   text-decoration:none;
 }
@@ -349,11 +305,11 @@ svg{display:block}
 .btn:hover{background:rgba(255,255,255,.085)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 .btn.primary{
-  background:linear-gradient(135deg,#67e8f9 0%,#22d3ee 48%,#3b82f6 100%);
+  background:var(--cyan);
   color:#04121b;
-  box-shadow:0 10px 26px rgba(34,211,238,.2),0 1px 0 rgba(255,255,255,.32) inset;
+  box-shadow:0 6px 16px rgba(0,0,0,.28);
 }
-.btn.primary:hover{filter:brightness(1.05);transform:translateY(-1px);background:linear-gradient(135deg,#67e8f9 0%,#22d3ee 48%,#3b82f6 100%)}
+.btn.primary:hover{filter:brightness(1.05)}
 .btn.ghost{
   background:rgba(255,255,255,.025);
   border-color:rgba(255,255,255,.09);
@@ -366,8 +322,8 @@ svg{display:block}
   color:#fca5a5;
 }
 .btn.danger:hover{background:rgba(248,113,113,.15)}
-.btn.sm{height:32px;padding:0 11px;font-size:11.5px;border-radius:9px}
-.btn.tiny{height:28px;padding:0 9px;font-size:10.5px;border-radius:8px;gap:5px}
+.btn.sm{height:36px;padding:0 11px;font-size:11.5px;border-radius:8px}
+.btn.tiny{height:34px;padding:0 9px;font-size:11px;border-radius:8px;gap:5px}
 .btn.tiny svg{width:12px;height:12px}
 .btn.loading{opacity:.75;pointer-events:none}
 
@@ -390,12 +346,9 @@ svg{display:block}
 .hero-card{
   position:relative;
   overflow:hidden;
-  border-radius:20px;
+  border-radius:16px;
   border:1px solid var(--line);
-  background:
-    radial-gradient(ellipse 46% 80% at 88% 0%, rgba(34,211,238,.16), transparent 66%),
-    radial-gradient(ellipse 38% 70% at 72% 100%, rgba(59,130,246,.12), transparent 65%),
-    linear-gradient(135deg, rgba(13,26,39,.94), rgba(6,13,21,.94));
+  background:#0b141e;
   padding:24px 26px;
   margin-bottom:18px;
   display:flex;
@@ -405,29 +358,17 @@ svg{display:block}
   flex-wrap:wrap;
   box-shadow:0 22px 60px rgba(0,0,0,.28), 0 1px 0 rgba(255,255,255,.05) inset;
 }
-.hero-card::before{
-  content:"";
-  position:absolute;top:0;left:8%;right:8%;height:1px;
-  background:linear-gradient(90deg, transparent, rgba(103,232,249,.65), transparent);
-}
+
 .hero-copy{position:relative;z-index:1;min-width:0}
 .hero-kicker{
   display:inline-flex;align-items:center;gap:7px;
-  font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;
+  font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:none;
   color:var(--cyan-2);margin-bottom:9px;
 }
-.hero-kicker i{width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 9px rgba(34,211,238,.9)}
-.hero-copy h2{font-size:26px;font-weight:800;letter-spacing:-.025em;line-height:1.15}
+.hero-copy h2{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .hero-copy p{font-size:13px;color:var(--dim);margin-top:7px;line-height:1.55;max-width:56ch}
 .hero-actions{display:flex;gap:9px;flex-wrap:wrap;position:relative;z-index:1}
-.hero-grid-line{
-  position:absolute;inset:0;
-  background-image:linear-gradient(90deg, rgba(125,211,252,.04) 1px, transparent 1px);
-  background-size:42px 100%;
-  mask-image:linear-gradient(90deg, transparent, #000 60%, transparent);
-  -webkit-mask-image:linear-gradient(90deg, transparent, #000 60%, transparent);
-  pointer-events:none;
-}
+
 
 .stats-grid{
   display:grid;
@@ -438,37 +379,30 @@ svg{display:block}
 .stat-card{
   position:relative;
   overflow:hidden;
-  border-radius:14px;
+  border-radius:16px;
   border:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(13,24,36,.86), rgba(7,14,22,.9));
+  background:#0b141e;
   padding:14px 14px 13px;
   min-width:0;
   transition:border-color .18s, transform .18s;
 }
-.stat-card:hover{border-color:rgba(125,211,252,.2);transform:translateY(-1px)}
-.stat-card::after{
-  content:"";position:absolute;right:-24px;top:-28px;width:80px;height:80px;border-radius:50%;
-  background:radial-gradient(circle, rgba(34,211,238,.11), transparent 68%);
-  pointer-events:none;
-}
+.stat-card:hover{border-color:rgba(125,211,252,.2)}
+
 .stat-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .stat-label{
-  font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;
+  font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:none;
   color:var(--muted);font-weight:700;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .stat-icon{
-  width:26px;height:26px;border-radius:8px;
   display:flex;align-items:center;justify-content:center;
-  background:rgba(34,211,238,.08);
-  border:1px solid rgba(34,211,238,.14);
   color:var(--cyan-2);
   flex:0 0 auto;
 }
-.stat-icon svg{width:13px;height:13px}
-.stat-icon.green{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.16);color:var(--green)}
-.stat-icon.violet{background:rgba(167,139,250,.08);border-color:rgba(167,139,250,.16);color:var(--violet)}
-.stat-icon.amber{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.16);color:var(--amber)}
+.stat-icon svg{width:15px;height:15px}
+.stat-icon.green{color:var(--green)}
+.stat-icon.violet{color:var(--violet)}
+.stat-icon.amber{color:var(--amber)}
 .stat-value{
   font-family:var(--mono);
   font-size:22px;
@@ -478,14 +412,14 @@ svg{display:block}
   color:#f2fcff;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.stat-sub{font-size:10.5px;color:var(--dim);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-sub{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.4}
 
 .two-col{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .two-col.even{grid-template-columns:repeat(2,minmax(0,1fr))}
 .panel{
   border-radius:16px;
   border:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(11,20,31,.84), rgba(6,13,21,.9));
+  background:#0b141e;
   box-shadow:0 16px 42px rgba(0,0,0,.2), 0 1px 0 rgba(255,255,255,.035) inset;
   padding:17px 18px;
   min-width:0;
@@ -502,44 +436,45 @@ svg{display:block}
 .pulse-bar-label{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .pulse-bar-label i{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
 .pulse-track{height:7px;border-radius:999px;background:rgba(255,255,255,.055);overflow:hidden}
-.pulse-fill{height:100%;border-radius:999px;min-width:0;transition:width .45s cubic-bezier(.22,1,.36,1)}
-.pulse-fill.green{background:linear-gradient(90deg,#059669,#34d399)}
-.pulse-fill.cyan{background:linear-gradient(90deg,#0891b2,#22d3ee)}
-.pulse-fill.amber{background:linear-gradient(90deg,#b45309,#fbbf24)}
-.pulse-fill.blue{background:linear-gradient(90deg,#1d4ed8,#60a5fa)}
-.pulse-fill.red{background:linear-gradient(90deg,#b91c1c,#f87171)}
-.pulse-count{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-align:right}
+.pulse-fill{height:100%;width:100%;border-radius:999px;transform-origin:left center;transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.pulse-fill.green{background:#34d399}
+.pulse-fill.cyan{background:#22d3ee}
+.pulse-fill.amber{background:#fbbf24}
+.pulse-fill.blue{background:#60a5fa}
+.pulse-fill.red{background:#f87171}
+.pulse-count{font-family:var(--mono);font-size:11px;color:var(--dim);text-align:right}
 .fleet-mini-list{display:flex;flex-direction:column;gap:6px;border-top:1px solid rgba(255,255,255,.055);padding-top:11px}
 .fleet-mini{
   display:flex;align-items:center;gap:9px;
-  padding:7px 9px;border-radius:9px;
+  padding:7px 9px;border-radius:8px;
   border:1px solid rgba(255,255,255,.045);
   background:rgba(255,255,255,.02);
   min-width:0;
 }
 .fleet-mini .bot-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
 .fleet-mini strong{font-size:11.5px;font-weight:600;color:#e2f3f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fleet-mini span{margin-left:auto;font-family:var(--mono);font-size:9.5px;color:var(--muted);white-space:nowrap}
+.fleet-mini span:last-child{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
 .launch-mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 13px}
 .mini-stat{
   border:1px solid rgba(255,255,255,.055);background:rgba(255,255,255,.02);
   border-radius:10px;padding:9px 10px;min-width:0;
 }
-.mini-stat span{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.mini-stat span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:none;color:var(--muted);margin-bottom:4px}
 .mini-stat strong{display:block;font-size:12.5px;font-weight:700;color:#dff3fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .launch-mini-stage{font-size:11.5px;color:var(--dim);line-height:1.5;margin-bottom:10px;min-height:34px}
 .progress-track{height:8px;border-radius:999px;background:rgba(255,255,255,.055);overflow:hidden}
 .progress-fill{
-  height:100%;width:0;border-radius:999px;
-  background:linear-gradient(90deg,#0891b2,#22d3ee,#67e8f9);
-  box-shadow:0 0 18px rgba(34,211,238,.45);
-  transition:width .5s cubic-bezier(.22,1,.36,1);
+  height:100%;width:100%;border-radius:999px;
+  background:var(--cyan);
+  transform:scaleX(0);
+  transform-origin:left center;
+  transition:transform .5s cubic-bezier(.22,1,.36,1);
 }
 .team-mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .team-mini{
   border:1px solid rgba(255,255,255,.055);
   background:rgba(255,255,255,.02);
-  border-radius:11px;
+  border-radius:12px;
   padding:10px 11px;
   min-width:0;
   cursor:pointer;
@@ -548,15 +483,15 @@ svg{display:block}
 .team-mini:hover{border-color:rgba(34,211,238,.24);background:rgba(34,211,238,.04)}
 .team-mini-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .team-mini-top strong{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.team-mini-top span{font-family:var(--mono);font-size:9px;color:var(--cyan-2);flex:0 0 auto}
-.team-mini-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:var(--dim)}
+.team-mini-top span{font-family:var(--mono);font-size:11px;color:var(--cyan-2);flex:0 0 auto}
+.team-mini-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--dim)}
 .team-mini-bottom b{font-family:var(--mono);color:var(--green);font-weight:600}
 .pulse-cloud{display:flex;flex-direction:column;gap:11px}
 .pulse-row-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:11px}
 .pulse-row-head strong{color:#dbedf5;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pulse-row-head span{font-family:var(--mono);font-size:10px;color:var(--cyan-2);flex:0 0 auto}
+.pulse-row-head span{font-family:var(--mono);font-size:11px;color:var(--cyan-2);flex:0 0 auto}
 .pulse-bars{height:38px;display:flex;align-items:flex-end;gap:3px;padding:4px 5px;border-radius:8px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04)}
-.pulse-bars span{flex:1;min-width:2px;border-radius:2px 2px 0 0;background:linear-gradient(180deg,rgba(103,232,249,.9),rgba(34,211,238,.22));min-height:4px}
+.pulse-bars span{flex:1;min-width:2px;border-radius:2px 2px 0 0;background:rgba(34,211,238,.55);min-height:4px}
 .pulse-bars .bar-empty{width:100%;height:1px;background:rgba(255,255,255,.08);align-self:center;min-height:1px;flex:1}
 .empty-inline{
   border:1px dashed rgba(255,255,255,.09);
@@ -569,7 +504,7 @@ svg{display:block}
   display:grid;grid-template-columns:58px 1fr;gap:8px;
   padding:6px 8px;border-radius:8px;
   background:rgba(255,255,255,.018);
-  font-family:var(--mono);font-size:10px;line-height:1.45;
+  font-family:var(--mono);font-size:11px;line-height:1.45;
 }
 .log-snippet time{color:var(--muted)}
 .log-snippet span{color:#b8d3df;word-break:break-word}
@@ -580,16 +515,16 @@ svg{display:block}
   height:22px;padding:0 8px;
   border-radius:999px;
   font-family:var(--mono);
-  font-size:9px;
+  font-size:11px;
   font-weight:700;
   letter-spacing:.05em;
-  text-transform:uppercase;
+  text-transform:none;
   white-space:nowrap;
   border:1px solid rgba(255,255,255,.08);
   background:rgba(255,255,255,.03);
   color:var(--dim);
 }
-.status-chip .dot{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 7px currentColor}
+.status-chip .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
 .status-green{color:#6ee7b7;border-color:rgba(52,211,153,.22);background:rgba(52,211,153,.07)}
 .status-cyan{color:#67e8f9;border-color:rgba(34,211,238,.22);background:rgba(34,211,238,.07)}
 .status-amber{color:#fcd34d;border-color:rgba(251,191,36,.22);background:rgba(251,191,36,.07)}
@@ -599,7 +534,7 @@ svg{display:block}
 .badge{
   display:inline-flex;align-items:center;gap:5px;
   padding:3px 7px;border-radius:6px;
-  font-family:var(--mono);font-size:9px;font-weight:700;
+  font-family:var(--mono);font-size:11px;font-weight:700;
   letter-spacing:.05em;
   border:1px solid rgba(255,255,255,.075);
   background:rgba(255,255,255,.03);
@@ -611,7 +546,7 @@ svg{display:block}
   display:inline-flex;align-items:center;justify-content:center;
   min-width:34px;height:22px;padding:0 7px;
   border-radius:6px;
-  font-family:var(--mono);font-size:9.5px;font-weight:700;
+  font-family:var(--mono);font-size:11px;font-weight:700;
   letter-spacing:.05em;
   color:#bfe9f5;
   border:1px solid rgba(125,211,252,.16);
@@ -622,15 +557,12 @@ svg{display:block}
   text-align:center;gap:10px;
   padding:34px 18px;
   border:1px dashed rgba(255,255,255,.09);
-  border-radius:14px;
+  border-radius:16px;
   background:rgba(255,255,255,.012);
 }
 .empty-state .empty-icon{
-  width:42px;height:42px;border-radius:12px;
   display:flex;align-items:center;justify-content:center;
   color:var(--cyan-2);
-  background:rgba(34,211,238,.07);
-  border:1px solid rgba(34,211,238,.14);
 }
 .empty-state .empty-icon svg{width:19px;height:19px}
 .empty-state strong{font-size:13px;font-weight:700;color:#dceff6}
@@ -639,7 +571,7 @@ svg{display:block}
 .form-card{
   border-radius:16px;
   border:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(11,20,31,.86), rgba(6,13,21,.92));
+  background:#0b141e;
   padding:20px 20px 18px;
   box-shadow:0 16px 42px rgba(0,0,0,.2), 0 1px 0 rgba(255,255,255,.035) inset;
 }
@@ -650,10 +582,10 @@ svg{display:block}
 .field{margin-bottom:14px}
 .field > label,.field-label{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
-  font-size:10.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;
+  font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:none;
   color:var(--dim);margin-bottom:7px;
 }
-.field-label em{font-style:normal;font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.02em;text-transform:none}
+.field-label em{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.02em;text-transform:none}
 .input,.select,.textarea{
   width:100%;
   border-radius:10px;
@@ -666,12 +598,11 @@ svg{display:block}
   outline:none;
   transition:border-color .16s, box-shadow .16s, background .16s;
 }
-.input::placeholder,.textarea::placeholder{color:#476272}
+.input::placeholder,.textarea::placeholder{color:var(--muted)}
 .input:focus,.select:focus,.textarea:focus{
   border-color:rgba(34,211,238,.55);
   background:rgba(4,12,19,.9);
-  box-shadow:0 0 0 3px rgba(34,211,238,.09);
-}
+  }
 .select{
   appearance:none;-webkit-appearance:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238aa7b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -691,10 +622,10 @@ svg{display:block}
 .input.mono{font-family:var(--mono);letter-spacing:.03em}
 .form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
 .form-row.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.form-hint{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:6px}
+.form-hint{font-size:11px;color:var(--muted);line-height:1.5;margin-top:6px}
 .form-hint strong{color:var(--dim);font-weight:600}
 .field-error{
-  margin-top:11px;border-radius:9px;
+  margin-top:11px;border-radius:8px;
   border:1px solid rgba(248,113,113,.25);background:rgba(248,113,113,.08);
   color:#fecaca;font-size:11.5px;padding:9px 11px;line-height:1.45;
   display:none;
@@ -707,16 +638,15 @@ svg{display:block}
   background:rgba(255,255,255,.025);
   color:var(--dim);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  transition:all .16s;
+  transition:background-color .16s,border-color .16s,color .16s,transform .16s,opacity .16s;
 }
 .count-btn strong{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--text)}
-.count-btn span{font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.count-btn span{font-size:11px;letter-spacing:.08em;text-transform:none;color:var(--muted)}
 .count-btn:hover{border-color:rgba(34,211,238,.28)}
 .count-btn.active{
   border-color:rgba(34,211,238,.55);
   background:rgba(34,211,238,.09);
-  box-shadow:0 0 0 2px rgba(34,211,238,.07);
-}
+  }
 .count-btn.active strong{color:var(--cyan-2)}
 .count-btn.active span{color:var(--cyan-2)}
 .deploy-note{
@@ -725,17 +655,17 @@ svg{display:block}
   background:rgba(34,211,238,.045);
   border-radius:10px;
   padding:9px 11px;
-  font-size:10.5px;color:var(--dim);line-height:1.5;
+  font-size:11px;color:var(--dim);line-height:1.5;
   margin:2px 0 14px;
 }
 .deploy-note svg{width:14px;height:14px;color:var(--cyan-2);flex:0 0 auto;margin-top:1px}
 .deploy-submit{width:100%;height:46px;font-size:13px}
 .recent-guilds{display:flex;flex-direction:column;gap:6px;margin-top:14px}
-.recent-title{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.recent-title{font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:none;color:var(--muted);margin-bottom:2px}
 .recent-guild{
   display:flex;align-items:center;gap:9px;
   width:100%;padding:8px 10px;
-  border-radius:9px;border:1px solid rgba(255,255,255,.055);
+  border-radius:8px;border:1px solid rgba(255,255,255,.055);
   background:rgba(255,255,255,.02);
   color:var(--text);text-align:left;
   transition:border-color .16s, background .16s;
@@ -743,15 +673,15 @@ svg{display:block}
 .recent-guild:hover{border-color:rgba(34,211,238,.24);background:rgba(34,211,238,.04)}
 .recent-guild .rg-name{min-width:0;flex:1}
 .recent-guild .rg-name strong{display:block;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.recent-guild .rg-name span{display:block;font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px}
-.recent-guild .rg-use{font-family:var(--mono);font-size:9px;color:var(--cyan-2);letter-spacing:.06em;text-transform:uppercase;flex:0 0 auto}
+.recent-guild .rg-name span{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px}
+.recent-guild .rg-use{font-family:var(--mono);font-size:11px;color:var(--cyan-2);letter-spacing:.06em;text-transform:none;flex:0 0 auto}
 
 /* ============ DEPLOY / LAUNCH ============ */
 .deploy-grid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:14px;align-items:start}
 .launch-card{
   border-radius:16px;
   border:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(11,20,31,.86), rgba(5,11,18,.94));
+  background:#0b141e;
   box-shadow:0 16px 42px rgba(0,0,0,.2), 0 1px 0 rgba(255,255,255,.035) inset;
   padding:18px 18px 16px;
   min-width:0;
@@ -767,7 +697,7 @@ svg{display:block}
   margin:12px 0 11px;
   min-height:42px;
 }
-.launch-status-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;font-family:var(--mono);font-size:9.5px;color:var(--muted);letter-spacing:.04em}
+.launch-status-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.04em}
 .launch-status-row strong{color:var(--cyan-2);font-weight:600}
 .terminal{
   margin-top:14px;
@@ -782,18 +712,14 @@ svg{display:block}
   border-bottom:1px solid rgba(255,255,255,.055);
   background:rgba(255,255,255,.018);
 }
-.terminal-bar i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.14)}
-.terminal-bar i:first-child{background:rgba(248,113,113,.5)}
-.terminal-bar i:nth-child(2){background:rgba(251,191,36,.5)}
-.terminal-bar i:nth-child(3){background:rgba(52,211,153,.5)}
-.terminal-bar span{margin-left:5px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.terminal-bar span{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .terminal-body{
   padding:11px 12px;
   max-height:310px;
-  min-height:190px;
+  min-height:140px;
   overflow-y:auto;
   font-family:var(--mono);
-  font-size:10.5px;
+  font-size:11px;
   line-height:1.7;
   color:#a9c6d3;
   scrollbar-width:thin;
@@ -812,7 +738,7 @@ svg{display:block}
 .squad-card{
   border-radius:16px;
   border:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(12,22,34,.86), rgba(6,13,21,.92));
+  background:#0b141e;
   padding:16px 16px 14px;
   min-width:0;
   transition:border-color .18s;
@@ -820,17 +746,15 @@ svg{display:block}
 .squad-card:hover{border-color:rgba(125,211,252,.2)}
 .squad-head{display:flex;align-items:flex-start;gap:11px;margin-bottom:13px}
 .squad-emblem{
-  width:42px;height:42px;border-radius:12px;
   flex:0 0 auto;
-  display:flex;align-items:center;justify-content:center;
-  border:1px solid rgba(34,211,238,.2);
-  background:linear-gradient(155deg, rgba(34,211,238,.14), rgba(59,130,246,.08));
+  display:flex;align-items:flex-start;
+  padding-top:2px;
   color:var(--cyan-2);
 }
 .squad-emblem svg{width:19px;height:19px}
 .squad-title{min-width:0;flex:1}
 .squad-title h3{font-size:14px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.squad-title p{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.squad-title p{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .squad-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:0 0 auto}
 .squad-stats{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;
@@ -839,17 +763,17 @@ svg{display:block}
 .squad-stat{
   border:1px solid rgba(255,255,255,.05);
   background:rgba(255,255,255,.018);
-  border-radius:9px;
+  border-radius:8px;
   padding:8px 9px;
   min-width:0;
 }
-.squad-stat span{display:block;font-family:var(--mono);font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.squad-stat span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:none;color:var(--muted);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .squad-stat strong{display:block;font-family:var(--mono);font-size:12px;font-weight:700;color:#e6f6fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .squad-stat strong.green{color:#6ee7b7}
 .squad-stat strong.cyan{color:var(--cyan-2)}
 .squad-bar{margin-bottom:12px}
-.squad-bar-label{display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--dim);margin-bottom:5px}
-.squad-bar-label span:last-child{font-family:var(--mono);font-size:9.5px;color:var(--muted)}
+.squad-bar-label{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--dim);margin-bottom:5px}
+.squad-bar-label span:last-child{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .squad-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .squad-actions .spacer{flex:1}
 .team-bots{
@@ -860,9 +784,9 @@ svg{display:block}
 .team-bots summary{
   cursor:pointer;
   font-family:var(--mono);
-  font-size:9.5px;
+  font-size:11px;
   letter-spacing:.06em;
-  text-transform:uppercase;
+  text-transform:none;
   color:var(--dim);
   list-style:none;
   display:flex;align-items:center;gap:6px;
@@ -879,11 +803,11 @@ svg{display:block}
   margin-left:2px;
 }
 .team-bots[open] summary::before{transform:rotate(45deg)}
-.mini-bots-wrap{overflow-x:auto;margin-top:9px;border-radius:9px;border:1px solid rgba(255,255,255,.05)}
-.mini-bots{width:100%;border-collapse:collapse;font-size:10.5px;min-width:420px}
+.mini-bots-wrap{overflow-x:auto;margin-top:9px;border-radius:8px;border:1px solid rgba(255,255,255,.05)}
+.mini-bots{width:100%;border-collapse:collapse;font-size:11px;min-width:420px}
 .mini-bots th{
   text-align:left;padding:7px 9px;
-  font-family:var(--mono);font-size:8px;letter-spacing:.09em;text-transform:uppercase;
+  font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:none;
   color:var(--muted);background:rgba(255,255,255,.02);border-bottom:1px solid rgba(255,255,255,.055);
 }
 .mini-bots td{padding:7px 9px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--dim);white-space:nowrap}
@@ -904,7 +828,7 @@ svg{display:block}
 .toolbar .select{width:auto;min-width:138px}
 .toolbar-spacer{flex:1}
 .table-wrap{
-  border-radius:14px;
+  border-radius:16px;
   border:1px solid var(--line);
   background:rgba(8,15,24,.72);
   overflow-x:auto;
@@ -916,9 +840,9 @@ svg{display:block}
   text-align:left;
   padding:10px 12px;
   font-family:var(--mono);
-  font-size:8.5px;
-  letter-spacing:.11em;
-  text-transform:uppercase;
+  font-size:11px;
+  letter-spacing:.05em;
+  text-transform:none;
   color:var(--muted);
   background:rgba(255,255,255,.022);
   border-bottom:1px solid rgba(255,255,255,.065);
@@ -938,28 +862,28 @@ svg{display:block}
 .data-table td.num{font-family:var(--mono);font-size:11px;color:#cfe6f0}
 .data-table td.num.green{color:#6ee7b7}
 .data-table td.num.cyan{color:var(--cyan-2)}
-.data-table td.muted{color:var(--muted);font-family:var(--mono);font-size:10px}
+.data-table td.muted{color:var(--muted);font-family:var(--mono);font-size:11px}
 .bot-id{display:flex;align-items:center;gap:9px;min-width:0}
 .bot-avatar{
   width:30px;height:30px;border-radius:8px;flex:0 0 auto;
   display:flex;align-items:center;justify-content:center;
-  font-family:var(--mono);font-size:10px;font-weight:800;color:#dffbff;
-  background:linear-gradient(140deg,rgba(34,211,238,.24),rgba(59,130,246,.18));
+  font-family:var(--mono);font-size:11px;font-weight:800;color:#dffbff;
+  background:rgba(34,211,238,.14);
   border:1px solid rgba(34,211,238,.18);
 }
 .bot-id strong{display:block;font-size:11.5px;font-weight:600;color:#e4f4fa;max-width:170px;overflow:hidden;text-overflow:ellipsis}
-.bot-id span{display:block;font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px}
+.bot-id span{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px}
 .row-actions{display:flex;align-items:center;gap:4px}
 .mini-btn{
-  height:25px;padding:0 7px;
+  min-height:32px;padding:4px 10px;
   border-radius:6px;
   border:1px solid rgba(255,255,255,.075);
   background:rgba(255,255,255,.025);
   color:var(--dim);
   font-family:var(--mono);
-  font-size:8.5px;
+  font-size:11px;
   letter-spacing:.03em;
-  transition:all .14s;
+  transition:background-color .14s,border-color .14s,color .14s,transform .14s,opacity .14s;
   white-space:nowrap;
 }
 .mini-btn:hover{color:var(--text);border-color:rgba(34,211,238,.28);background:rgba(34,211,238,.06)}
@@ -969,18 +893,18 @@ svg{display:block}
 /* ============ TELEMETRY ============ */
 .filter-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .filter-chip{
-  height:29px;padding:0 10px;
+  height:36px;padding:0 10px;
   border-radius:8px;
   border:1px solid rgba(255,255,255,.075);
   background:rgba(255,255,255,.025);
   color:var(--dim);
-  font-family:var(--mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;
-  transition:all .15s;
+  font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:none;
+  transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;
 }
 .filter-chip:hover{color:var(--text);border-color:rgba(34,211,238,.25)}
 .filter-chip.active{color:var(--cyan-2);border-color:rgba(34,211,238,.4);background:rgba(34,211,238,.08)}
 .log-console{
-  border-radius:14px;
+  border-radius:16px;
   border:1px solid var(--line);
   background:rgba(3,8,13,.84);
   overflow:hidden;
@@ -1000,8 +924,8 @@ svg{display:block}
 .log-console-body::-webkit-scrollbar-thumb{background:rgba(125,211,252,.18);border-radius:99px}
 .log-line{display:grid;grid-template-columns:62px 62px 1fr;gap:9px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.025)}
 .log-line:last-child{border-bottom:none}
-.log-time{color:var(--muted);font-size:10px}
-.log-level{font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--dim)}
+.log-time{color:var(--muted);font-size:11px}
+.log-level{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--dim)}
 .log-msg{color:#b7d3df;word-break:break-word;white-space:pre-wrap}
 .log-line.success .log-level,.log-line.success .log-msg{color:#6ee7b7}
 .log-line.warning .log-level{color:#fcd34d}
@@ -1016,7 +940,7 @@ svg{display:block}
 .settings-card{
   border-radius:16px;
   border:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(11,20,31,.85), rgba(6,13,21,.92));
+  background:#0b141e;
   padding:18px 18px 16px;
   min-width:0;
 }
@@ -1032,13 +956,13 @@ svg{display:block}
   border-radius:999px;
   border:1px solid rgba(34,211,238,.18);
   background:rgba(34,211,238,.06);
-  font-family:var(--mono);font-size:9px;font-weight:700;color:var(--cyan-2);
+  font-family:var(--mono);font-size:11px;font-weight:700;color:var(--cyan-2);
   white-space:nowrap;
 }
 .settings-note{
-  border-radius:9px;border:1px solid rgba(251,191,36,.2);
+  border-radius:8px;border:1px solid rgba(251,191,36,.2);
   background:rgba(251,191,36,.06);
-  color:#fde68a;font-size:10.5px;line-height:1.5;
+  color:#fde68a;font-size:11px;line-height:1.5;
   padding:8px 10px;margin-bottom:11px;
   display:none;
 }
@@ -1052,7 +976,7 @@ svg{display:block}
   background:rgba(255,255,255,.022);
   color:var(--dim);
   text-align:left;
-  transition:all .15s;
+  transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;
   min-width:0;
 }
 .bulk-btn:hover{border-color:rgba(34,211,238,.26);background:rgba(34,211,238,.045);color:var(--text)}
@@ -1061,19 +985,19 @@ svg{display:block}
 .bulk-btn.danger svg{color:var(--red)}
 .bulk-btn div{min-width:0}
 .bulk-btn strong{display:block;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bulk-btn span{display:block;font-size:9.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bulk-btn span{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .session-list{display:flex;flex-direction:column;gap:1px;border-radius:10px;border:1px solid rgba(255,255,255,.055);overflow:hidden}
 .session-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:rgba(255,255,255,.018);font-size:11.5px}
 .session-row span{color:var(--dim)}
-.session-row strong{font-family:var(--mono);font-size:10.5px;color:#d9eef6;font-weight:600;text-align:right}
+.session-row strong{font-family:var(--mono);font-size:11px;color:#d9eef6;font-weight:600;text-align:right}
 .pw-row{position:relative}
-.pw-row .input{padding-right:56px}
+.pw-row .input{padding-right:64px}
 .pw-eye{
   position:absolute;right:8px;top:50%;transform:translateY(-50%);
-  height:26px;padding:0 8px;border-radius:7px;
+  height:36px;padding:0 10px;border-radius:8px;
   border:1px solid rgba(255,255,255,.075);
   background:rgba(255,255,255,.035);
-  color:var(--dim);font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--dim);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:none;
 }
 .pw-eye:hover{color:var(--text)}
 
@@ -1087,22 +1011,17 @@ svg{display:block}
 .toast{
   display:flex;align-items:flex-start;gap:9px;
   padding:11px 13px;
-  border-radius:11px;
+  border-radius:12px;
   border:1px solid rgba(125,211,252,.2);
   background:rgba(8,18,28,.96);
   box-shadow:0 16px 40px rgba(0,0,0,.5);
   font-size:12px;line-height:1.45;color:#dceff6;
   animation:toastIn .24s cubic-bezier(.22,1,.36,1) both;
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
 }
 .toast.out{animation:toastOut .22s ease-in both}
-.toast-dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);margin-top:4px;flex:0 0 auto;box-shadow:0 0 9px rgba(34,211,238,.8)}
 .toast.success{border-color:rgba(52,211,153,.26)}
-.toast.success .toast-dot{background:var(--green);box-shadow:0 0 9px rgba(52,211,153,.8)}
 .toast.error{border-color:rgba(248,113,113,.3)}
-.toast.error .toast-dot{background:var(--red);box-shadow:0 0 9px rgba(248,113,113,.8)}
 .toast.warning{border-color:rgba(251,191,36,.28)}
-.toast.warning .toast-dot{background:var(--amber);box-shadow:0 0 9px rgba(251,191,36,.8)}
 @keyframes toastIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes toastOut{to{opacity:0;transform:translateY(6px) scale(.98)}}
 .modal-backdrop{
@@ -1110,7 +1029,6 @@ svg{display:block}
   display:flex;align-items:center;justify-content:center;
   padding:20px;
   background:rgba(2,6,10,.72);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   opacity:0;pointer-events:none;transition:opacity .18s;
 }
 .modal-backdrop.open{opacity:1;pointer-events:auto}
@@ -1118,7 +1036,7 @@ svg{display:block}
   width:100%;max-width:380px;
   border-radius:16px;
   border:1px solid rgba(255,255,255,.1);
-  background:linear-gradient(180deg, rgba(15,28,42,.98), rgba(7,14,22,.99));
+  background:#0b141e;
   box-shadow:0 30px 80px rgba(0,0,0,.65);
   padding:20px 20px 16px;
   transform:translateY(8px) scale(.98);
@@ -1166,7 +1084,6 @@ svg{display:block}
   .hero-actions .btn{flex:1}
 }
 @media (max-width:460px){
-  .brand-pill{display:none}
   .stats-grid{grid-template-columns:1fr 1fr;gap:9px}
   .stat-card{padding:12px}
   .stat-value{font-size:19px}
@@ -1174,6 +1091,62 @@ svg{display:block}
   .page-head{align-items:flex-start}
   .toolbar .select{flex:1;min-width:120px}
   .search-box{max-width:none;flex-basis:100%}
+}
+
+/* ============ TREATMENT: FOCUS, MOTION, STATES ============ */
+button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--cyan-2);
+  outline-offset:2px;
+}
+.input:focus-visible,.select:focus-visible,.textarea:focus-visible{
+  outline:2px solid var(--cyan-2);
+  outline-offset:1px;
+}
+.sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
+}
+[hidden]{display:none !important}
+.data-banner{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  border:1px solid rgba(248,113,113,.35);
+  background:rgba(248,113,113,.09);
+  color:#fecaca;
+  border-radius:12px;
+  padding:12px 14px;
+  font-size:13px;line-height:1.5;
+  margin-bottom:16px;
+}
+.data-banner span{flex:1;min-width:200px}
+button.team-mini{font:inherit;color:inherit;text-align:left;width:100%}
+.toast{pointer-events:auto}
+.toast-close{
+  flex:0 0 auto;
+  width:28px;height:28px;margin:-4px -6px -4px 2px;
+  border-radius:8px;border:1px solid transparent;background:transparent;
+  color:var(--dim);font-size:15px;line-height:1;
+}
+.toast-close:hover{color:var(--text);border-color:rgba(255,255,255,.12)}
+.modal-backdrop{visibility:hidden;transition:opacity .18s,visibility 0s linear .18s}
+.modal-backdrop.open{visibility:visible;transition:opacity .18s}
+.progress-track.is-indeterminate .progress-fill{animation:progressSlide 1.1s ease-in-out infinite alternate}
+@keyframes progressSlide{from{transform:scaleX(.08)}to{transform:scaleX(.42)}}
+@media (max-width:900px){
+  .sidebar{visibility:hidden;transition:transform .24s cubic-bezier(.22,1,.36,1),visibility 0s linear .24s}
+  .sidebar.open{visibility:visible;transition:transform .24s cubic-bezier(.22,1,.36,1)}
+  .input,.select,.textarea{font-size:16px}
+}
+@media (max-width:680px){
+  .toast-stack{left:16px;right:16px;bottom:16px;max-width:none}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+  .live-dot{animation:none}
 }
 </style>
 </head>
@@ -1186,50 +1159,49 @@ svg{display:block}
         <div class="brand-name">◤PG◢ <span>E-SPORTS</span></div>
         <div class="brand-tag">Operator Cockpit</div>
       </div>
-      <span class="brand-pill">PRIVATE</span>
     </div>
 
     <nav class="nav">
       <div class="nav-label">Command</div>
-      <button class="nav-item active" data-section="overview" type="button">
+      <a class="nav-item active" href="#overview" data-section="overview" aria-current="page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>
         <span>Overview</span>
-      </button>
-      <button class="nav-item" data-section="deploy" type="button">
+      </a>
+      <a class="nav-item" href="#deploy" data-section="deploy">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 19h16"></path></svg>
         <span>Deploy Squad</span>
-      </button>
-      <button class="nav-item" data-section="squads" type="button">
+      </a>
+      <a class="nav-item" href="#squads" data-section="squads">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6.5v5.2c0 4.4 3.1 8.1 7.5 9.6 4.4-1.5 7.5-5.2 7.5-9.6V6.5L12 3Z"></path><path d="M9 12.2 11.2 14.5 15.2 10"></path></svg>
         <span>Squads</span>
         <span class="nav-badge" id="navSquadCount">0</span>
-      </button>
-      <button class="nav-item" data-section="fleet" type="button">
+      </a>
+      <a class="nav-item" href="#fleet" data-section="fleet">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"></circle><path d="M3.5 20a5.5 5.5 0 0 1 11 0"></path><path d="M16 5.2a3 3 0 0 1 0 5.6"></path><path d="M17.5 14.3A5.5 5.5 0 0 1 20.5 20"></path></svg>
         <span>Live Fleet</span>
         <span class="nav-badge" id="navFleetCount">0</span>
-      </button>
+      </a>
       <div class="nav-label">Intelligence</div>
-      <button class="nav-item" data-section="telemetry" type="button">
+      <a class="nav-item" href="#telemetry" data-section="telemetry">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-7 4 14 2.5-7H21"></path></svg>
         <span>Telemetry</span>
-      </button>
-      <button class="nav-item" data-section="settings" type="button">
+      </a>
+      <a class="nav-item" href="#settings" data-section="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.64 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64h.01A1.7 1.7 0 0 0 10.04 3.08V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.64a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9v.01A1.7 1.7 0 0 0 20.92 10.04H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"></path></svg>
         <span>Settings</span>
-      </button>
+      </a>
     </nav>
 
     <div class="side-bottom">
       <div class="side-health">
         <div class="health-row"><span class="live-dot"></span><span>System link</span><strong id="sideLink">Stable</strong></div>
-        <div class="health-meta">Parallel deploy engine<br><span id="sideProxyCount">0</span> proxies · <span id="sideEngineCount">0</span> match lanes</div>
+        <div class="health-meta">Parallel deploy engine<br><span id="sideProxyCount">0</span> proxies · max <span id="sideEngineCount">0</span> concurrent matches</div>
       </div>
       <div class="operator-box">
         <div class="op-avatar">PG</div>
         <div class="op-copy">
           <strong id="opName">operator</strong>
-          <span id="opRole">OWNER · UNLIMITED</span>
+          <span id="opRole">Single operator</span>
         </div>
         <button class="icon-btn tiny" id="sideLogout" type="button" title="Lock cockpit" aria-label="Lock cockpit">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.5"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg>
@@ -1242,12 +1214,12 @@ svg{display:block}
   <div class="workspace">
     <header class="topbar">
       <div class="tb-left">
-        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open navigation">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
         </button>
         <div>
-          <div class="crumb">◤PG◢ E-SPORTS / <span>COCKPIT</span></div>
-          <h1 id="pageTitle">Overview</h1>
+          <div class="crumb">◤PG◢ E-SPORTS / <span>Cockpit</span></div>
+          <h1 id="pageTitle" tabindex="-1">Overview</h1>
         </div>
       </div>
       <div class="tb-right">
@@ -1260,14 +1232,18 @@ svg{display:block}
     </header>
 
     <main class="main">
+      <div class="data-banner" id="dataBanner" role="alert" hidden>
+        <span id="dataBannerText">Cockpit data could not be loaded.</span>
+        <button class="btn ghost sm" id="dataRetryBtn" type="button">Retry</button>
+      </div>
       <!-- ================= OVERVIEW ================= -->
       <section class="view active" id="view-overview" data-view="overview">
         <div class="hero-card">
           <div class="hero-grid-line"></div>
           <div class="hero-copy">
-            <div class="hero-kicker"><i></i><span id="overviewDate">Operations Center</span></div>
-            <h2 id="overviewGreeting">Command center ready.</h2>
-            <p>Your private ◤PG◢ E-SPORTS cockpit for launching parallel squads, tracking live bots and watching guild glory climb in real time.</p>
+            <div class="hero-kicker"><span id="overviewDate">Operations Center</span></div>
+            <h2 id="overviewGreeting">Fleet at a glance</h2>
+            <p>Deploy squads, check bot status, and sync guild glory from one private cockpit.</p>
           </div>
           <div class="hero-actions">
             <button class="btn primary" type="button" data-goto="deploy">
@@ -1284,51 +1260,51 @@ svg{display:block}
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-top">
-              <span class="stat-label">Bots Online</span>
+              <span class="stat-label">Bots connected</span>
               <span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path></svg></span>
             </div>
-            <div class="stat-value" id="statOnline">0</div>
-            <div class="stat-sub" id="statOnlineSub">of 0 deployed</div>
+            <div class="stat-value" id="statOnline">—</div>
+            <div class="stat-sub" id="statOnlineSub">Loading fleet status…</div>
           </div>
           <div class="stat-card">
             <div class="stat-top">
               <span class="stat-label">Active Matches</span>
               <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v5a7 7 0 0 1-14 0V5Z"></path><path d="M8 20h8M12 17v3"></path></svg></span>
             </div>
-            <div class="stat-value" id="statActive">0</div>
-            <div class="stat-sub" id="statActiveSub">0 matches started</div>
+            <div class="stat-value" id="statActive">—</div>
+            <div class="stat-sub" id="statActiveSub">Loading…</div>
           </div>
           <div class="stat-card">
             <div class="stat-top">
               <span class="stat-label">Weekly Glory</span>
               <span class="stat-icon amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.3 6.5 20.2l1.1-6.2L3 9.6l6.3-.9L12 3Z"></path></svg></span>
             </div>
-            <div class="stat-value" id="statGlory">0</div>
-            <div class="stat-sub" id="statGlorySub">+0 gained this cycle</div>
+            <div class="stat-value" id="statGlory">—</div>
+            <div class="stat-sub" id="statGlorySub">Loading…</div>
           </div>
           <div class="stat-card">
             <div class="stat-top">
               <span class="stat-label">Matches Played</span>
               <span class="stat-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v10H4z"></path><path d="M8 11h8M8 14h5"></path></svg></span>
             </div>
-            <div class="stat-value" id="statMatches">0</div>
-            <div class="stat-sub" id="statMatchesSub">0 / hr pace</div>
+            <div class="stat-value" id="statMatches">—</div>
+            <div class="stat-sub" id="statMatchesSub">Loading…</div>
           </div>
           <div class="stat-card">
             <div class="stat-top">
               <span class="stat-label">XP Gained</span>
               <span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2 5 5 .8-3.7 3.6.9 5.1L12 15l-4.2 2.5.9-5.1L5 8.8 10 8l2-5Z"></path></svg></span>
             </div>
-            <div class="stat-value" id="statExp">0</div>
-            <div class="stat-sub" id="statExpSub">0 / hr pace</div>
+            <div class="stat-value" id="statExp">—</div>
+            <div class="stat-sub" id="statExpSub">Loading…</div>
           </div>
           <div class="stat-card">
             <div class="stat-top">
               <span class="stat-label">Cockpit Uptime</span>
               <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg></span>
             </div>
-            <div class="stat-value" id="statUptime">0s</div>
-            <div class="stat-sub" id="statUptimeSub">0 match lanes</div>
+            <div class="stat-value" id="statUptime">—</div>
+            <div class="stat-sub" id="statUptimeSub">Loading…</div>
           </div>
         </div>
 
@@ -1344,8 +1320,8 @@ svg{display:block}
               </div>
               <div class="panel-actions"><button class="btn ghost tiny" type="button" data-goto="fleet">Open Fleet</button></div>
             </div>
-            <div class="fleet-pulse" id="fleetPulseBars"></div>
-            <div class="fleet-mini-list" id="fleetMiniList"></div>
+            <div class="fleet-pulse" id="fleetPulseBars"><div class="empty-inline">Loading fleet status…</div></div>
+            <div class="fleet-mini-list" id="fleetMiniList"><div class="empty-inline">Loading fleet status…</div></div>
           </div>
 
           <div class="panel">
@@ -1360,7 +1336,7 @@ svg{display:block}
               <div class="panel-actions"><span class="status-chip status-muted" id="overviewLaunchChip"><span class="dot"></span>Standby</span></div>
             </div>
             <div class="launch-mini-stage" id="overviewLaunchStage">Engine standing by. Launch a squad to see live deployment progress.</div>
-            <div class="progress-track"><div class="progress-fill" id="overviewLaunchBar"></div></div>
+            <div class="progress-track" role="progressbar" aria-label="Deployment progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="overviewLaunchBar"></div></div>
             <div class="launch-mini-stats">
               <div class="mini-stat"><span>Region</span><strong id="overviewLaunchRegion">—</strong></div>
               <div class="mini-stat"><span>Guild</span><strong id="overviewLaunchGuild">—</strong></div>
@@ -1385,7 +1361,7 @@ svg{display:block}
               </div>
               <div class="panel-actions"><button class="btn ghost tiny" type="button" data-goto="squads">All Squads</button></div>
             </div>
-            <div id="overviewTeams"></div>
+            <div id="overviewTeams"><div class="empty-inline">Loading squads…</div></div>
           </div>
 
           <div class="panel">
@@ -1399,7 +1375,7 @@ svg{display:block}
               </div>
               <div class="panel-actions"><span class="badge cyan" id="gloryPulseTotal">0 pts</span></div>
             </div>
-            <div class="pulse-cloud" id="gloryPulse"></div>
+            <div class="pulse-cloud" id="gloryPulse"><div class="empty-inline">Loading guild glory…</div></div>
           </div>
         </div>
 
@@ -1414,7 +1390,7 @@ svg{display:block}
             </div>
             <div class="panel-actions"><button class="btn ghost tiny" type="button" data-goto="telemetry">Full Stream</button></div>
           </div>
-          <div class="log-snippet-list" id="overviewLogs"></div>
+          <div class="log-snippet-list" id="overviewLogs"><div class="empty-inline">Loading telemetry…</div></div>
         </div>
       </section>
 
@@ -1423,11 +1399,10 @@ svg{display:block}
         <div class="page-head">
           <div>
             <h2>Deploy a new squad</h2>
-            <p>Spin up fresh guest bots and send them straight into a guild. Bots launch in parallel with zero queue delay.</p>
+            <p>Spin up fresh guest bots and send them straight into a guild. Bots launch in parallel; progress streams in Mission Control.</p>
           </div>
           <div class="head-actions">
             <span class="badge cyan" id="deployProxyBadge">0 proxies</span>
-            <span class="badge green">Unlimited launches</span>
           </div>
         </div>
 
@@ -1467,18 +1442,18 @@ svg{display:block}
               </div>
 
               <div class="field">
-                <div class="field-label"><span>Bot Count</span><em id="deployCountLabel">4 bots</em></div>
-                <div class="count-picker" id="countPicker">
-                  <button class="count-btn" type="button" data-count="1"><strong>1</strong><span>Solo</span></button>
-                  <button class="count-btn" type="button" data-count="2"><strong>2</strong><span>Duo</span></button>
-                  <button class="count-btn" type="button" data-count="3"><strong>3</strong><span>Trio</span></button>
-                  <button class="count-btn active" type="button" data-count="4"><strong>4</strong><span>Squad</span></button>
+                <div class="field-label" id="botCountLabel"><span>Bot count</span><em id="deployCountLabel">4 bots</em></div>
+                <div class="count-picker" id="countPicker" role="group" aria-labelledby="botCountLabel">
+                  <button class="count-btn" type="button" data-count="1" aria-pressed="false"><strong>1</strong><span>Solo</span></button>
+                  <button class="count-btn" type="button" data-count="2" aria-pressed="false"><strong>2</strong><span>Duo</span></button>
+                  <button class="count-btn" type="button" data-count="3" aria-pressed="false"><strong>3</strong><span>Trio</span></button>
+                  <button class="count-btn active" type="button" data-count="4" aria-pressed="true"><strong>4</strong><span>Squad</span></button>
                 </div>
               </div>
 
               <div class="deploy-note">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
-                <span id="deployEgressNote">Parallel direct-IP deployment is ready. Bots start immediately without artificial wait or pacing.</span>
+                <span id="deployEgressNote">Parallel direct-IP deployment is ready. Bots start in parallel when you deploy.</span>
               </div>
 
               <div class="field-error" id="deployError"></div>
@@ -1502,12 +1477,12 @@ svg{display:block}
             </div>
             <div class="launch-stage" id="launchStage">Waiting for a deployment command. Progress and live guest-generation events will stream here.</div>
             <div class="launch-status-row">
-              <span>DEPLOYMENT PROGRESS</span>
-              <strong id="launchPercent">0%</strong>
+              <span>Deployment progress</span>
+              <strong id="launchPercent">—</strong>
             </div>
-            <div class="progress-track"><div class="progress-fill" id="launchBar"></div></div>
+            <div class="progress-track" role="progressbar" aria-label="Deployment progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="launchBar"></div></div>
             <div class="terminal">
-              <div class="terminal-bar"><i></i><i></i><i></i><span>deployment stream</span></div>
+              <div class="terminal-bar"><span>deployment stream</span></div>
               <div class="terminal-body" id="launchTerminal"><div class="terminal-line dim">[idle] Awaiting deployment command...</div></div>
             </div>
           </div>
@@ -1550,6 +1525,7 @@ svg{display:block}
         <div class="toolbar">
           <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg>
+            <label class="sr-only" for="fleetSearch">Search bots by nickname, UID, or region</label>
             <input class="input" id="fleetSearch" type="search" placeholder="Search nickname, UID, region..." autocomplete="off">
           </div>
           <select class="select" id="fleetStatus" aria-label="Filter fleet by status">
@@ -1601,14 +1577,15 @@ svg{display:block}
         </div>
         <div class="toolbar">
           <div class="filter-chips" id="logFilters">
-            <button class="filter-chip active" type="button" data-level="all">All</button>
-            <button class="filter-chip" type="button" data-level="info">Info</button>
-            <button class="filter-chip" type="button" data-level="success">Success</button>
-            <button class="filter-chip" type="button" data-level="warning">Warning</button>
-            <button class="filter-chip" type="button" data-level="error">Error</button>
+            <button class="filter-chip active" type="button" data-level="all" aria-pressed="true">All</button>
+            <button class="filter-chip" type="button" data-level="info" aria-pressed="false">Info</button>
+            <button class="filter-chip" type="button" data-level="success" aria-pressed="false">Success</button>
+            <button class="filter-chip" type="button" data-level="warning" aria-pressed="false">Warning</button>
+            <button class="filter-chip" type="button" data-level="error" aria-pressed="false">Error</button>
           </div>
           <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg>
+            <label class="sr-only" for="logSearch">Filter telemetry text</label>
             <input class="input" id="logSearch" type="search" placeholder="Filter telemetry text..." autocomplete="off">
           </div>
           <div class="toolbar-spacer"></div>
@@ -1695,7 +1672,7 @@ svg{display:block}
               <span class="proxy-badge" id="proxyCountBadge">0 active</span>
             </div>
             <div class="field">
-              <div class="field-label"><span>Proxy Endpoints</span><em>http · https · socks</em></div>
+              <label class="field-label" for="proxyInput"><span>Proxy endpoints</span><em>One per line</em></label>
               <textarea class="textarea" id="proxyInput" spellcheck="false" placeholder="http://user:pass@host:port&#10;socks5://host:port"></textarea>
             </div>
             <div class="form-hint" id="proxyStatusText">Direct-IP parallel mode is active. Add proxies to rotate egress across endpoints.</div>
@@ -1722,7 +1699,7 @@ svg{display:block}
                 <label for="oldPassword">Current Password</label>
                 <div class="pw-row">
                   <input class="input" id="oldPassword" type="password" autocomplete="current-password" placeholder="Enter current password">
-                  <button class="pw-eye" type="button" data-pw-target="oldPassword">Show</button>
+                  <button class="pw-eye" type="button" data-pw-target="oldPassword" aria-pressed="false" aria-label="Show current password">Show</button>
                 </div>
               </div>
               <div class="form-row">
@@ -1730,14 +1707,14 @@ svg{display:block}
                   <label for="newPassword">New Password</label>
                   <div class="pw-row">
                     <input class="input" id="newPassword" type="password" autocomplete="new-password" placeholder="Min 4 characters">
-                    <button class="pw-eye" type="button" data-pw-target="newPassword">Show</button>
+                    <button class="pw-eye" type="button" data-pw-target="newPassword" aria-pressed="false" aria-label="Show new password">Show</button>
                   </div>
                 </div>
                 <div class="field">
                   <label for="confirmPassword">Confirm New Password</label>
                   <div class="pw-row">
                     <input class="input" id="confirmPassword" type="password" autocomplete="new-password" placeholder="Repeat new password">
-                    <button class="pw-eye" type="button" data-pw-target="confirmPassword">Show</button>
+                    <button class="pw-eye" type="button" data-pw-target="confirmPassword" aria-pressed="false" aria-label="Show confirmed password">Show</button>
                   </div>
                 </div>
               </div>
@@ -1792,14 +1769,14 @@ svg{display:block}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 20a8 8 0 0 1 16 0"></path></svg>
                   Operator Session
                 </h3>
-                <p>This cockpit runs in private single-operator mode. There is no public account creation and no usage economy — launches are unlimited.</p>
+                <p>This cockpit is for one operator. There is no public account creation.</p>
               </div>
               <button class="btn danger sm" id="settingsLogoutBtn" type="button">Lock Cockpit</button>
             </div>
             <div class="session-list">
               <div class="session-row"><span>Signed in as</span><strong id="sessionUser">operator</strong></div>
-              <div class="session-row"><span>Access level</span><strong id="sessionRole">OWNER · UNLIMITED</strong></div>
-              <div class="session-row"><span>Engine capacity</span><strong id="sessionEngine">—</strong></div>
+              <div class="session-row"><span>Access</span><strong id="sessionRole">Single operator</strong></div>
+              <div class="session-row"><span>Match limit</span><strong id="sessionEngine">—</strong></div>
               <div class="session-row"><span>Session security</span><strong>HTTP-only cookie · 7 day session</strong></div>
             </div>
           </div>
@@ -1811,7 +1788,7 @@ svg{display:block}
 
 <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-<div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+<div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
   <div class="modal">
     <h3 id="confirmTitle">Confirm action</h3>
     <p id="confirmMsg">Are you sure?</p>
@@ -1847,7 +1824,9 @@ var state = {
   autoLog: true,
   proxyDirty: false,
   lastSync: 0,
-  confirmResolve: null
+  confirmResolve: null,
+  confirmReturnFocus: null,
+  progressFailures: 0
 };
 var VIEW_TITLES = {overview:'Overview', deploy:'Deploy Squad', squads:'Squads', fleet:'Live Fleet', telemetry:'Telemetry', settings:'Settings'};
 var GROUPS = [
@@ -1938,12 +1917,28 @@ function toast(message, type){
   type = type || 'info';
   var el = document.createElement('div');
   el.className = 'toast ' + type;
-  el.innerHTML = '<span class="toast-dot"></span><span>' + esc(message) + '</span>';
-  $('toastStack').appendChild(el);
-  setTimeout(function(){
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.innerHTML = '<span>' + esc(message) + '</span><button class="toast-close" type="button" aria-label="Dismiss notification">&times;</button>';
+  var stack = $('toastStack');
+  var maxToasts = window.innerWidth <= 680 ? 2 : 4;
+  while(stack.children.length >= maxToasts && stack.firstChild) stack.removeChild(stack.firstChild);
+  stack.appendChild(el);
+  var timer = null, done = false;
+  function dismiss(){
+    if(done) return;
+    done = true;
+    if(timer) clearTimeout(timer);
     el.classList.add('out');
     setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 240);
-  }, 3600);
+  }
+  function schedule(ms){ if(timer) clearTimeout(timer); timer = setTimeout(dismiss, ms); }
+  schedule(type === 'error' ? 6500 : 4000);
+  el.addEventListener('mouseenter', function(){ if(timer) clearTimeout(timer); });
+  el.addEventListener('mouseleave', function(){ schedule(2000); });
+  el.addEventListener('focusin', function(){ if(timer) clearTimeout(timer); });
+  el.addEventListener('focusout', function(){ schedule(2000); });
+  var closeBtn = el.querySelector('.toast-close');
+  if(closeBtn) closeBtn.addEventListener('click', dismiss);
 }
 
 async function api(path, options){
@@ -1977,17 +1972,26 @@ async function api(path, options){
 function askConfirm(title, message, okLabel){
   return new Promise(function(resolve){
     state.confirmResolve = resolve;
+    state.confirmReturnFocus = (document.activeElement && document.activeElement.focus) ? document.activeElement : null;
     $('confirmTitle').textContent = title;
     $('confirmMsg').textContent = message;
     $('confirmOk').textContent = okLabel || 'Confirm';
+    var shell = document.querySelector('.app-shell');
+    if(shell){ try { shell.setAttribute('inert', ''); } catch(_e){} }
     $('confirmModal').classList.add('open');
+    $('confirmCancel').focus();
   });
 }
 function settleConfirm(result){
   $('confirmModal').classList.remove('open');
+  var shell = document.querySelector('.app-shell');
+  if(shell){ try { shell.removeAttribute('inert'); } catch(_e){} }
   var fn = state.confirmResolve;
   state.confirmResolve = null;
   if(fn) fn(result);
+  var back = state.confirmReturnFocus;
+  state.confirmReturnFocus = null;
+  if(back && back.isConnected && back.focus) back.focus();
 }
 
 function setLink(ok){
@@ -2014,37 +2018,70 @@ function updateSideMeta(){
   $('navFleetCount').textContent = fmtNum((state.stats && state.stats.total_accounts) || 0);
   if(state.auth){
     $('opName').textContent = state.auth.username || 'operator';
-    $('opRole').textContent = (state.auth.role || 'OWNER') + ' · UNLIMITED';
+    $('opRole').textContent = 'Single operator';
     $('sessionUser').textContent = state.auth.username || 'operator';
-    $('sessionRole').textContent = (state.auth.role || 'OWNER') + ' · UNLIMITED';
+    $('sessionRole').textContent = 'Single operator';
   }
-  $('sessionEngine').textContent = fmtNum(cfg.max_concurrent_matches) + ' match lanes · ' + fmtNum(cfg.token_cache_ttl) + 's token TTL';
+  $('sessionEngine').textContent = 'max ' + fmtNum(cfg.max_concurrent_matches) + ' concurrent matches · ' + fmtNum(cfg.token_cache_ttl) + 's token TTL';
 }
 
-function closeSidebar(){
+function closeSidebar(restoreFocus){
+  var wasOpen = $('sidebar').classList.contains('open');
   $('sidebar').classList.remove('open');
   $('sidebarScrim').classList.remove('show');
+  $('menuBtn').setAttribute('aria-expanded', 'false');
+  if(restoreFocus && wasOpen) $('menuBtn').focus();
 }
-function switchView(name){
+function reducedMotion(){
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function viewFromHash(){
+  var h = String(window.location.hash || '').replace('#', '');
+  return VIEW_TITLES[h] ? h : 'overview';
+}
+function switchView(name, fromHistory){
   if(!VIEW_TITLES[name]) name = 'overview';
+  var wasCurrent = state.current;
   state.current = name;
   document.querySelectorAll('.nav-item').forEach(function(btn){
-    btn.classList.toggle('active', btn.getAttribute('data-section') === name);
+    var on = btn.getAttribute('data-section') === name;
+    btn.classList.toggle('active', on);
+    if(on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
   });
   document.querySelectorAll('.view').forEach(function(view){
     view.classList.toggle('active', view.id === 'view-' + name);
   });
   $('pageTitle').textContent = VIEW_TITLES[name];
-  closeSidebar();
-  try { history.replaceState(null, '', '#' + name); } catch(_e){}
+  var mobileOpen = $('sidebar').classList.contains('open');
+  closeSidebar(false);
+  if(!fromHistory){
+    try {
+      if(name !== wasCurrent) history.pushState(null, '', '#' + name);
+      else history.replaceState(null, '', '#' + name);
+    } catch(_e){}
+  }
   if(name === 'deploy') renderDeployMeta();
   if(name === 'squads') renderSquads();
   if(name === 'fleet') renderFleet();
   if(name === 'telemetry') renderLogs();
   if(name === 'settings') hydrateSettings();
-  if(window.scrollY > 80) window.scrollTo({top:0, behavior:'smooth'});
+  if(window.scrollY > 80) window.scrollTo({top:0, behavior: reducedMotion() ? 'auto' : 'smooth'});
+  if(mobileOpen && window.innerWidth <= 900){
+    var titleEl = $('pageTitle');
+    if(titleEl) titleEl.focus({preventScroll:true});
+  }
 }
 
+function showDataError(message){
+  var banner = $('dataBanner');
+  if(!banner) return;
+  $('dataBannerText').textContent = message || 'Cockpit data could not be loaded.';
+  banner.hidden = false;
+}
+function clearDataError(){
+  var banner = $('dataBanner');
+  if(banner) banner.hidden = true;
+}
 async function loadAll(silent){
   if(state.refreshing) return;
   state.refreshing = true;
@@ -2069,10 +2106,12 @@ async function loadAll(silent){
     state.lastSync = Date.now();
     updateSideMeta();
     setLink(true);
+    clearDataError();
     renderAll();
     if(!silent) toast('Cockpit data refreshed', 'success');
   } catch(err){
     setLink(false);
+    showDataError((err.message || 'Refresh failed') + '. ' + (state.stats ? 'Showing the last loaded data.' : 'No data has loaded yet.'));
     if(!silent) toast(err.message || 'Refresh failed', 'error');
   } finally {
     state.refreshing = false;
@@ -2087,17 +2126,32 @@ function getLaunchSnapshot(){
 }
 function launchPercent(prog){
   var meta = (prog && prog.create_meta) || {};
-  var total = Math.max(1, num(meta.total) || 4);
-  var done = Math.min(total, num(meta.done));
-  var step = num(meta.step);
-  if(meta.error) return 100;
-  if(done >= total && done > 0 && meta.stage_text && meta.stage_text !== 'Idle') return 100;
-  if(done > 0) return Math.max(4, Math.min(100, Math.round(done / total * 100)));
-  if(prog && prog.creating){
-    if(step > 0) return Math.min(92, 12 + step * 10);
-    return 8;
+  var total = num(meta.total);
+  if(total <= 0) return 0;
+  var done = Math.max(0, Math.min(total, num(meta.done)));
+  var pct = Math.round(done / total * 100);
+  if((prog && prog.creating) || meta.error){
+    if(pct >= 100) return 99;
   }
-  return 0;
+  return pct;
+}
+function launchIndeterminate(prog){
+  var meta = (prog && prog.create_meta) || {};
+  return !!(prog && prog.creating && !meta.error && num(meta.done) === 0);
+}
+function setProgress(barId, prog){
+  var bar = $(barId);
+  if(!bar) return launchPercent(prog);
+  var pct = launchPercent(prog);
+  bar.style.transform = 'scaleX(' + (pct/100) + ')';
+  var track = bar.parentNode;
+  if(track && track.setAttribute){
+    var indet = launchIndeterminate(prog);
+    if(track.classList) track.classList.toggle('is-indeterminate', indet);
+    if(indet) track.removeAttribute('aria-valuenow');
+    else track.setAttribute('aria-valuenow', String(pct));
+  }
+  return pct;
 }
 function launchState(prog){
   var meta = (prog && prog.create_meta) || {};
@@ -2113,12 +2167,9 @@ function renderOverview(){
   var accounts = stats.accounts || [];
   var cfg = engineCfg();
   var now = new Date();
-  var hour = now.getHours();
-  var greeting = hour < 5 ? 'Burning the midnight oil.' : (hour < 12 ? 'Good morning, Operator.' : (hour < 18 ? 'Good afternoon, Operator.' : 'Good evening, Operator.'));
-  $('overviewGreeting').textContent = greeting;
-  $('overviewDate').textContent = now.toLocaleDateString('en-US', {weekday:'long', month:'short', day:'numeric'}) + ' · Operations Center';
+  $('overviewGreeting').textContent = 'Fleet at a glance';
+  $('overviewDate').textContent = now.toLocaleDateString('en-US', {weekday:'long', month:'short', day:'numeric'});
   $('statOnline').textContent = fmtNum(stats.total_online) + ' / ' + fmtNum(stats.total_accounts);
-  $('statOnlineSub').textContent = fmtNum(stats.team_size) + ' bots grouped in squad lobbies';
   $('statActive').textContent = fmtNum(stats.total_active_matches);
   $('statActiveSub').textContent = fmtNum(stats.total_matches_started) + ' matches started';
   $('statGlory').textContent = fmtNum(stats.total_glory);
@@ -2128,18 +2179,19 @@ function renderOverview(){
   $('statExp').textContent = fmtNum(stats.total_gained_exp);
   $('statExpSub').textContent = fmtNum(stats.exp_per_hour) + ' / hr pace';
   $('statUptime').textContent = fmtDuration(stats.uptime);
-  $('statUptimeSub').textContent = fmtNum(cfg.max_concurrent_matches) + ' match lanes active';
+  $('statUptimeSub').textContent = fmtNum(stats.total_active_matches) + ' active matches now · max ' + fmtNum(cfg.max_concurrent_matches);
   $('gloryPulseTotal').textContent = fmtNum(stats.total_glory) + ' pts';
 
   var counts = {online:0, matching:0, paused:0, connecting:0, offline:0};
   accounts.forEach(function(a){ counts[statusKey(a)] = (counts[statusKey(a)] || 0) + 1; });
+  $('statOnlineSub').textContent = counts.online + ' online · ' + counts.matching + ' in match/search · ' + counts.connecting + ' connecting';
   var totalAcc = accounts.length || 0;
   var barsHtml = GROUPS.map(function(g){
     var c = counts[g.key] || 0;
     var pct = totalAcc ? Math.round(c / totalAcc * 100) : 0;
     return '<div class="pulse-bar-row">' +
       '<span class="pulse-bar-label"><i style="background:var(--' + (g.tone === 'cyan' ? 'cyan' : g.tone) + ')"></i>' + esc(g.label) + '</span>' +
-      '<div class="pulse-track"><div class="pulse-fill ' + g.tone + '" style="width:' + pct + '%"></div></div>' +
+      '<div class="pulse-track"><div class="pulse-fill ' + g.tone + '" style="transform:scaleX(' + (pct/100) + ')"></div></div>' +
       '<span class="pulse-count">' + c + '</span></div>';
   }).join('');
   $('fleetPulseBars').innerHTML = barsHtml;
@@ -2165,8 +2217,7 @@ function renderOverview(){
   chip.innerHTML = '<span class="dot"></span>' + esc(st.label);
   var stageText = meta.stage_text && meta.stage_text !== 'Idle' ? meta.stage_text : 'Engine standing by. Launch a squad to see live deployment progress.';
   $('overviewLaunchStage').textContent = stageText;
-  var pct = launchPercent(prog);
-  $('overviewLaunchBar').style.width = pct + '%';
+  setProgress('overviewLaunchBar', prog);
   $('overviewLaunchRegion').textContent = meta.region ? String(meta.region).toUpperCase() : '—';
   $('overviewLaunchGuild').textContent = meta.clan_id ? String(meta.clan_id) : '—';
   $('overviewLaunchBots').textContent = num(meta.done) + ' / ' + (num(meta.total) || 0);
@@ -2179,10 +2230,10 @@ function renderOverview(){
       var info = t.clan_info || {};
       var alive = num(t.alive_bots);
       var total = (t.accounts || []).length;
-      return '<div class="team-mini" data-goto="squads">' +
+      return '<button class="team-mini" type="button" data-goto="squads" aria-label="View squads">' +
         '<div class="team-mini-top"><strong>' + esc(t.clan_name || info.clan_name || ('Guild ' + (t.clan_id || ''))) + '</strong><span>' + esc(String(t.region || info.region || 'BD').toUpperCase()) + '</span></div>' +
         '<div class="team-mini-bottom"><span>' + alive + ' / ' + total + ' bots live</span><b>+' + fmtNum(info.weekly_gained || t.group_glory_gained) + ' glory</b></div>' +
-      '</div>';
+      '</button>';
     }).join('') + '</div>';
   }
 
@@ -2198,7 +2249,7 @@ function renderOverview(){
         var h = Math.max(6, Math.round(v / max * 100));
         return '<span style="height:' + h + '%"></span>';
       }).join('');
-      return '<div class="pulse-row"><div class="pulse-row-head"><strong>' + esc(c.clan_name || ('Guild ' + c.clan_id)) + '</strong><span>' + fmtNum(c.weekly_glory) + ' pts</span></div><div class="pulse-bars">' + bars + '</div></div>';
+      return '<div class="pulse-row"><div class="pulse-row-head"><strong>' + esc(c.clan_name || ('Guild ' + c.clan_id)) + '</strong><span>' + fmtNum(c.weekly_glory) + ' pts</span></div><div class="pulse-bars" role="img" aria-label="' + esc(c.clan_name || ('Guild ' + c.clan_id)) + ' weekly glory trend">' + bars + '</div></div>';
     }).join('');
   }
 
@@ -2217,11 +2268,13 @@ function renderDeployMeta(){
   $('sideProxyCount').textContent = fmtNum(pc);
   $('deployCountLabel').textContent = state.count + (state.count === 1 ? ' bot' : ' bots');
   document.querySelectorAll('.count-btn').forEach(function(btn){
-    btn.classList.toggle('active', Number(btn.getAttribute('data-count')) === state.count);
+    var on = Number(btn.getAttribute('data-count')) === state.count;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   $('deployEgressNote').textContent = pc > 0
-    ? ('Proxy pool active with ' + pc + ' endpoint' + (pc === 1 ? '' : 's') + '. Bots deploy in parallel across rotating egress; real upstream 429s are retried reactively.')
-    : 'Parallel direct-IP deployment is ready. Bots start immediately without artificial wait or pacing.';
+    ? ('Proxy pool active with ' + pc + ' endpoint' + (pc === 1 ? '' : 's') + '. Deployments rotate across the pool.')
+    : 'Parallel direct-IP deployment is ready. Bots start in parallel when you deploy.';
   var guilds = (state.history && state.history.length) ? state.history : (state.teams || []).map(function(t){
     return {guild_id:t.clan_id, clan_id:t.clan_id, clan_name:t.clan_name, region:t.region, count:t.count};
   });
@@ -2260,9 +2313,8 @@ function renderLaunchProgress(prog){
   var stage = String(meta.stage_text || 'Idle');
   if(!stage || stage === 'Idle') stage = 'Waiting for a deployment command. Progress and live guest-generation events will stream here.';
   if($('launchStage')) $('launchStage').textContent = stage;
-  var pct = launchPercent(prog);
-  if($('launchPercent')) $('launchPercent').textContent = pct + '%';
-  if($('launchBar')) $('launchBar').style.width = pct + '%';
+  var pct = setProgress('launchBar', prog);
+  if($('launchPercent')) $('launchPercent').textContent = launchIndeterminate(prog) ? '—' : pct + '%';
   var region = meta.region ? String(meta.region).toUpperCase() : '—';
   var gid = meta.clan_id ? String(meta.clan_id) : '—';
   var headline = active ? 'Deployment in progress' : (meta.error ? 'Deployment needs attention' : (num(meta.done) > 0 && stage.indexOf('Waiting') === -1 ? 'Last squad deployed' : 'No active launch · engine idle'));
@@ -2295,6 +2347,7 @@ async function pollProgress(){
   try {
     var q = state.launchId ? ('?launch_id=' + encodeURIComponent(state.launchId)) : '';
     var data = await api('/api/progress' + q);
+    state.progressFailures = 0;
     var was = !!(state.progress && state.progress.creating);
     state.progress = data;
     renderLaunchProgress(data);
@@ -2305,7 +2358,11 @@ async function pollProgress(){
       else toast('Squad deployment finished', 'success');
       setTimeout(function(){ loadAll(true); }, 500);
     }
-  } catch(_e){}
+  } catch(err){
+    state.progressFailures = (state.progressFailures || 0) + 1;
+    setLink(false);
+    if(state.progressFailures === 1) toast('Deployment progress update failed — retrying automatically', 'error');
+  }
 }
 function startFastPolling(){
   stopFastPolling();
@@ -2369,7 +2426,7 @@ function renderSquads(){
       '</div>' +
       '<div class="squad-bar">' +
         '<div class="squad-bar-label"><span>Guild presence · +' + fmtNum(gained) + ' glory gained</span><span>' + livePct + '%</span></div>' +
-        '<div class="progress-track"><div class="progress-fill" style="width:' + livePct + '%"></div></div>' +
+        '<div class="progress-track"><div class="progress-fill" style="transform:scaleX(' + (livePct/100) + ')"></div></div>' +
       '</div>' +
       '<div class="squad-actions">' +
         '<button class="btn ghost tiny" type="button" data-team-action="toggle" data-group="' + esc(gid) + '" data-clan="' + esc(cid) + '">' + (pausedAll ? 'Resume' : 'Pause') + '</button>' +
@@ -2442,7 +2499,9 @@ function renderLogs(){
   });
   $('logCount').textContent = fmtNum(filtered.length) + (filtered.length === 1 ? ' entry' : ' entries');
   document.querySelectorAll('#logFilters .filter-chip').forEach(function(btn){
-    btn.classList.toggle('active', btn.getAttribute('data-level') === state.logLevel);
+    var on = btn.getAttribute('data-level') === state.logLevel;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   var consoleEl = $('logConsole');
   var empty = $('logsEmpty');
@@ -2577,8 +2636,23 @@ function filteredLogText(){
 
 function wireEvents(){
   document.querySelectorAll('.nav-item').forEach(function(btn){
-    btn.addEventListener('click', function(){ switchView(btn.getAttribute('data-section')); });
+    btn.addEventListener('click', function(ev){
+      if(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      switchView(btn.getAttribute('data-section'));
+    });
   });
+  function onHashChange(){
+    var name = viewFromHash();
+    if(name !== state.current) switchView(name, true);
+  }
+  window.addEventListener('popstate', onHashChange);
+  window.addEventListener('hashchange', onHashChange);
+  window.addEventListener('offline', function(){
+    setLink(false);
+    showDataError('You are offline. Showing the last loaded data.');
+  });
+  window.addEventListener('online', function(){ loadAll(true); });
   document.addEventListener('click', function(ev){
     var goto = ev.target.closest ? ev.target.closest('[data-goto]') : null;
     if(goto){
@@ -2588,12 +2662,20 @@ function wireEvents(){
   });
 
   $('menuBtn').addEventListener('click', function(){
-    $('sidebar').classList.add('open');
-    $('sidebarScrim').classList.add('show');
+    var sb = $('sidebar');
+    var opening = !sb.classList.contains('open');
+    sb.classList.toggle('open', opening);
+    $('sidebarScrim').classList.toggle('show', opening);
+    $('menuBtn').setAttribute('aria-expanded', opening ? 'true' : 'false');
+    if(opening){
+      var first = sb.querySelector('.nav-item');
+      if(first) first.focus();
+    }
   });
-  $('sidebarScrim').addEventListener('click', closeSidebar);
+  $('sidebarScrim').addEventListener('click', function(){ closeSidebar(true); });
 
   $('refreshBtn').addEventListener('click', function(){ loadAll(false); });
+  $('dataRetryBtn').addEventListener('click', function(){ loadAll(false); });
   $('logoutBtn').addEventListener('click', doLogout);
   $('sideLogout').addEventListener('click', doLogout);
   $('settingsLogoutBtn').addEventListener('click', doLogout);
@@ -2675,7 +2757,7 @@ function wireEvents(){
     state.fleetStatus = ev.target.value || 'all';
     renderFleet();
   });
-  $('fleetRefreshBtn').addEventListener('click', function(){ loadAll(true); });
+  $('fleetRefreshBtn').addEventListener('click', function(){ loadAll(false); });
   $('fleetRows').addEventListener('click', function(ev){
     var btn = ev.target.closest('[data-bot-action]');
     if(!btn) return;
@@ -2797,9 +2879,13 @@ function wireEvents(){
     btn.addEventListener('click', function(){
       var target = $(btn.getAttribute('data-pw-target'));
       if(!target) return;
+      var names = {oldPassword:'current password', newPassword:'new password', confirmPassword:'confirmed password'};
       var showing = target.type === 'text';
       target.type = showing ? 'password' : 'text';
       btn.textContent = showing ? 'Show' : 'Hide';
+      btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+      btn.setAttribute('aria-label', (showing ? 'Show ' : 'Hide ') + (names[target.id] || 'password'));
+      target.focus();
     });
   });
   $('passwordForm').addEventListener('submit', async function(ev){
@@ -2835,9 +2921,18 @@ function wireEvents(){
     if(ev.target === $('confirmModal')) settleConfirm(false);
   });
   document.addEventListener('keydown', function(ev){
+    if(ev.key === 'Tab' && $('confirmModal').classList.contains('open')){
+      var focusables = [$('confirmCancel'), $('confirmOk')].filter(function(el){ return el && !el.disabled; });
+      if(focusables.length){
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if(ev.shiftKey && document.activeElement === first){ ev.preventDefault(); last.focus(); }
+        else if(!ev.shiftKey && document.activeElement === last){ ev.preventDefault(); first.focus(); }
+      }
+      return;
+    }
     if(ev.key === 'Escape'){
       if($('confirmModal').classList.contains('open')) settleConfirm(false);
-      else closeSidebar();
+      else closeSidebar(true);
     }
   });
 }
@@ -2854,8 +2949,7 @@ async function init(){
     state.auth = me;
     updateSideMeta();
     await loadAll(true);
-    var initialHash = String(window.location.hash || '').replace('#', '');
-    switchView(VIEW_TITLES[initialHash] ? initialHash : 'overview');
+    switchView(viewFromHash(), true);
     try {
       var prog = await api('/api/progress');
       if(prog && (prog.creating || (prog.create_meta && prog.create_meta.stage_text && prog.create_meta.stage_text !== 'Idle'))){
