@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="pgBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b2236"/>
+      <stop offset="0.55" stop-color="#06121e"/>
+      <stop offset="1" stop-color="#030910"/>
+    </linearGradient>
+    <linearGradient id="pgEdge" x1="16" y1="8" x2="112" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a5f3fc"/>
+      <stop offset="0.45" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <linearGradient id="pgMark" x1="28" y1="38" x2="102" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f0fdff"/>
+      <stop offset="0.5" stop-color="#67e8f9"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <filter id="pgGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <path d="M64 4 114 30v52L64 124 14 82V30L64 4Z" fill="url(#pgBg)"/>
+  <path d="M64 8.5 110 32.5V80L64 118.8 18 80V32.5L64 8.5Z" stroke="url(#pgEdge)" stroke-width="2.5"/>
+  <path d="M64 16 103 35.5V77L64 108.5 25 77V35.5L64 16Z" stroke="#22d3ee" stroke-opacity=".22" stroke-width="1.2"/>
+
+  <path d="M22 46 37 30h20L42 46H22Z" fill="#22d3ee" fill-opacity=".16"/>
+  <path d="M106 82 91 98H71l15-16h20Z" fill="#0ea5e9" fill-opacity=".18"/>
+
+  <g filter="url(#pgGlow)" stroke="url(#pgMark)" stroke-width="8.5" stroke-linejoin="miter" stroke-linecap="butt">
+    <path d="M34 92V40h15l8 8v13l-8 8H34"/>
+    <path d="M101 51l-10-11H80L70 50v32l10 10h21V65H87"/>
+  </g>
+
+  <path d="M64 4v7M14 82l5-3M114 82l-5-3" stroke="#a5f3fc" stroke-width="2" stroke-linecap="round"/>
+</svg>
