@@ -1,3 +1,22 @@
-# Local unslop-anything source clone and review output
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets & runtime state (password hash, saved squads with bot credentials)
+.env
+settings.json
+settings.json.tmp
+teams/
+data/
+*.log
+
+# Local design-review tooling (skill clone + visit records)
 /unslop-anything/
 /.unslop-anything/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
