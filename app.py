@@ -81,6 +81,12 @@ from guest_generator import (
     get_proxy_count,
     generate_random_name,
     save_proxies_text,
+    get_proxy_health,
+    _set_proxy_enabled,
+    _PROXY_HEALTH_LOCK,
+    _PROXY_HEALTH,
+    _save_proxy_health,
+    _build_session,
 )
 
 # ==================== CONFIGURATION ====================
@@ -3846,12 +3852,80 @@ async def api_proxies(request):
             return aiohttp.web.json_response({"ok": True, "count": len(loaded), "proxies": get_proxies_text()})
         except Exception as e:
             return aiohttp.web.json_response({"ok": False, "error": str(e)})
+    # GET with ?health=1 returns proxy health data
+    if request.query.get("health") == "1":
+        health = get_proxy_health()
+        summary = []
+        for url, h in health.items():
+            total = h.get("success", 0) + h.get("failure", 0)
+            summary.append({
+                "url": url,
+                "success": h.get("success", 0),
+                "failure": h.get("failure", 0),
+                "total": total,
+                "failure_rate": round(h.get("failure", 0) / total * 100, 1) if total else 0,
+                "last_ok": h.get("last_ok", 0),
+                "last_fail": h.get("last_fail", 0),
+                "latency_ms": h.get("latency_ms", 0),
+                "enabled": h.get("enabled", True),
+            })
+        return aiohttp.web.json_response({"ok": True, "proxies": summary})
     return aiohttp.web.json_response({
         "ok": True,
         "count": get_proxy_count(),
         "proxies": get_proxies_text(),
         "status": get_cooldown_status(),
     })
+
+
+async def api_proxy_action(request):
+    """Proxy management actions: test, enable, disable, reset_health"""
+    s = _current_user(request)
+    if not s:
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    action = str(body.get("action") or "").strip().lower()
+    proxy_url = str(body.get("proxy_url") or "").strip()
+    if not proxy_url:
+        return aiohttp.web.json_response({"ok": False, "error": "proxy_url required"})
+    if action == "enable":
+        _set_proxy_enabled(proxy_url, True)
+        return aiohttp.web.json_response({"ok": True, "message": "Proxy enabled"})
+    if action == "disable":
+        _set_proxy_enabled(proxy_url, False)
+        return aiohttp.web.json_response({"ok": True, "message": "Proxy disabled"})
+    if action == "reset_health":
+        # Reset health stats for this proxy
+        with _PROXY_HEALTH_LOCK:
+            if proxy_url in _PROXY_HEALTH:
+                _PROXY_HEALTH[proxy_url] = {
+                    "success": 0, "failure": 0, "last_ok": 0, "last_fail": 0,
+                    "latency_ms": 0, "enabled": _PROXY_HEALTH[proxy_url].get("enabled", True)
+                }
+        _save_proxy_health()
+        return aiohttp.web.json_response({"ok": True, "message": "Proxy health reset"})
+    if action == "test":
+        # Quick connectivity test to a harmless endpoint
+        try:
+            sess = _build_session(proxy_url=proxy_url)
+            start = time.time()
+            resp = sess.get("https://httpbin.org/ip", timeout=(5, 8), verify=False)
+            latency = int((time.time() - start) * 1000)
+            ok = resp.status_code == 200
+            try:
+                sess.close()
+            except Exception:
+                pass
+            return aiohttp.web.json_response({
+                "ok": True, "reachable": ok, "latency_ms": int((time.time() - start) * 1000),
+                "message": "OK" if ok else f"HTTP {resp.status_code}"
+            })
+        except Exception as e:
+            return aiohttp.web.json_response({"ok": False, "reachable": False, "error": str(e)})
+    return aiohttp.web.json_response({"ok": False, "error": f"Unknown action: {action}"})
 
 
 async def api_bulk_action(request):
@@ -3966,6 +4040,7 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_post("/api/settings", api_settings)
     app.router.add_get("/api/proxies", api_proxies)
     app.router.add_post("/api/proxies", api_proxies)
+    app.router.add_post("/api/proxy/action", api_proxy_action)
     app.router.add_post("/api/bulk", api_bulk_action)
     app.router.add_get("/api/logs", api_logs)
     app.router.add_get("/api/history", api_history)

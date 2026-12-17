@@ -1682,6 +1682,49 @@ button.team-mini{font:inherit;color:inherit;text-align:left;width:100%}
             </div>
           </div>
 
+          <!-- Proxy Health & Auto-Failover -->
+          <div class="settings-card">
+            <div class="settings-head">
+              <div>
+                <h3>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l11-8z"></path></svg>
+                  Proxy Health & Auto-Failover
+                </h3>
+                <p>Real-time proxy health tracking with automatic failover on failures. Green = healthy, Red = failing, Gray = disabled.</p>
+              </div>
+              <span class="badge cyan" id="proxyHealthSummary">Loading…</span>
+            </div>
+            <div class="form-hint" id="proxyHealthHint">Auto-failover is active: on 429/503/proxy errors the generator instantly switches to the next healthy proxy.</div>
+            <div class="field">
+              <div class="field-label"><span>Proxy Health</span></div>
+              <div class="table-wrap" id="proxyHealthTableWrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Proxy</th>
+                      <th>Status</th>
+                      <th>Success</th>
+                      <th>Failed</th>
+                      <th>Fail Rate</th>
+                      <th>Avg Latency</th>
+                      <th>Last OK</th>
+                      <th>Last Fail</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="proxyHealthRows"></tbody>
+                </table>
+              </div>
+              <div id="proxyHealthEmpty" class="empty-inline" style="margin-top:8px">No proxies configured.</div>
+            </div>
+            <div class="settings-actions">
+              <button class="btn ghost sm" id="proxyHealthRefreshBtn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"></path><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"></path></svg>
+                Refresh Health
+              </button>
+            </div>
+          </div>
+
           <div class="settings-card">
             <div class="settings-head">
               <div>
@@ -2539,6 +2582,81 @@ function hydrateSettings(){
   ['oldPassword','newPassword','confirmPassword'].forEach(function(id){ $(id).disabled = envPinned; });
   $('changePwBtn').disabled = envPinned;
   updateSideMeta();
+  loadProxyHealth();
+}
+
+async function loadProxyHealth(){
+  try {
+    var data = await api('/api/proxies?health=1');
+    if(!data || !data.ok || !data.proxies) {
+      $('proxyHealthTableWrap').style.display = 'none';
+      $('proxyHealthEmpty').style.display = 'block';
+      $('proxyHealthSummary').textContent = 'No proxy health data';
+      return;
+    }
+    var proxies = data.proxies || [];
+    if(!proxies.length){
+      $('proxyHealthTableWrap').style.display = 'none';
+      $('proxyHealthEmpty').style.display = 'block';
+      $('proxyHealthSummary').textContent = 'No proxies configured';
+      return;
+    }
+    $('proxyHealthTableWrap').style.display = '';
+    $('proxyHealthEmpty').style.display = 'none';
+    var healthy = proxies.filter(function(p){ return p.enabled && p.failure_rate < 20; }).length;
+    var total = proxies.length;
+    $('proxyHealthSummary').textContent = healthy + ' / ' + total + ' healthy';
+    var rows = proxies.map(function(p){
+      var statusCls = p.enabled ? (p.failure_rate >= 20 ? 'status-red' : 'status-green') : 'status-muted';
+      var statusText = p.enabled ? (p.failure_rate >= 20 ? 'Failing' : 'Healthy') : 'Disabled';
+      var lastOk = p.last_ok ? timeAgo(p.last_ok) : 'never';
+      var lastFail = p.last_fail ? timeAgo(p.last_fail) : 'never';
+      return '<tr>' +
+        '<td class="muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.url) + '</td>' +
+        '<td><span class="status-chip ' + statusCls + '"><span class="dot"></span>' + statusText + '</span></td>' +
+        '<td class="num green">' + fmtNum(p.success) + '</td>' +
+        '<td class="num red">' + fmtNum(p.failure) + '</td>' +
+        '<td class="num">' + p.failure_rate + '%</td>' +
+        '<td class="num cyan">' + (p.latency_ms ? fmtNum(p.latency_ms) + ' ms' : '—') + '</td>' +
+        '<td class="muted">' + lastOk + '</td>' +
+        '<td class="muted">' + lastFail + '</td>' +
+        '<td><div class="row-actions">' +
+          (p.enabled
+            ? '<button class="mini-btn" type="button" data-proxy-action="disable" data-proxy-url="' + esc(p.url) + '">Disable</button>'
+            : '<button class="mini-btn" type="button" data-proxy-action="enable" data-proxy-url="' + esc(p.url) + '">Enable</button>') +
+          '<button class="mini-btn" type="button" data-proxy-action="test" data-proxy-url="' + esc(p.url) + '">Test</button>' +
+          '<button class="mini-btn" type="button" data-proxy-action="reset_health" data-proxy-url="' + esc(p.url) + '">Reset</button>' +
+        '</div></td>' +
+      '</tr>';
+    }).join('');
+    $('proxyHealthRows').innerHTML = rows;
+  } catch(err){
+    console.error('Proxy health load failed:', err);
+    $('proxyHealthSummary').textContent = 'Failed to load';
+  }
+}
+
+function hydrateSettings(){
+  var s = state.settings || {};
+  var cfg = engineCfg();
+  setFieldValue('setMaxConc', s.max_concurrent_matches != null ? s.max_concurrent_matches : cfg.max_concurrent_matches);
+  setFieldValue('setIdle', s.match_idle_timeout != null ? s.match_idle_timeout : cfg.match_idle_timeout);
+  setFieldValue('setSearch', s.match_search_timeout != null ? s.match_search_timeout : cfg.match_search_timeout);
+  setFieldValue('setTtl', s.token_cache_ttl != null ? s.token_cache_ttl : cfg.token_cache_ttl);
+  if(!state.proxyDirty){
+    $('proxyInput').value = (state.proxies && state.proxies.proxies) || '';
+  }
+  var pc = proxyCount();
+  $('proxyCountBadge').textContent = fmtNum(pc) + ' active';
+  $('proxyStatusText').textContent = pc > 0
+    ? (fmtNum(pc) + ' rotating endpoint' + (pc === 1 ? '' : 's') + ' loaded. Direct-IP fallback remains ready.')
+    : 'Direct-IP parallel mode is active. Add proxies to rotate egress across endpoints.';
+  var envPinned = !!(state.settings && state.settings.password_managed_by_env) || !!(state.auth && state.auth.password_managed_by_env);
+  $('pwEnvNote').classList.toggle('show', envPinned);
+  ['oldPassword','newPassword','confirmPassword'].forEach(function(id){ $(id).disabled = envPinned; });
+  $('changePwBtn').disabled = envPinned;
+  updateSideMeta();
+  loadProxyHealth();
 }
 function renderAll(){
   updateSideMeta();
@@ -2873,6 +2991,30 @@ function wireEvents(){
       updateSideMeta();
       toast('Proxy pool reloaded', 'success');
     } catch(err){ toast(err.message || 'Could not reload proxy pool', 'error'); }
+  });
+
+  $('proxyHealthRefreshBtn').addEventListener('click', function(){ loadProxyHealth(); });
+
+  $('proxyHealthRows').addEventListener('click', async function(ev){
+    var btn = ev.target.closest('[data-proxy-action]');
+    if(!btn) return;
+    var action = btn.getAttribute('data-proxy-action');
+    var proxyUrl = btn.getAttribute('data-proxy-url');
+    if(!proxyUrl) return;
+    btn.disabled = true;
+    try {
+      var data = await api('/api/proxy/action', {method:'POST', body:{action:action, proxy_url:proxyUrl}});
+      if(data && data.ok){
+        toast(data.message || 'Action completed', 'success');
+        loadProxyHealth();
+      } else {
+        toast(data.error || 'Action failed', 'error');
+      }
+    } catch(err){
+      toast(err.message || 'Action failed', 'error');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.querySelectorAll('.pw-eye').forEach(function(btn){

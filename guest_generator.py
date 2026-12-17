@@ -195,8 +195,14 @@ _IP_LOCK = threading.Lock()
 _PROXY_LIST_CACHE: List[str] = []
 _PROXY_RR_IDX: int = 0
 
+# Proxy health tracking (persisted to disk)
+_PROXY_HEALTH_FILE = os.path.join(DATA_DIR, "proxy_health.json")
+_PROXY_HEALTH_LOCK = threading.Lock()
+_PROXY_HEALTH: Dict[str, Dict[str, Any]] = {}  # proxy_url -> {success, failure, last_ok, last_fail, latency_ms, enabled}
+
 # No direct-IP pacing, semaphore, or pre-emptive cooldown: bots launch in parallel.
 # Real upstream 429 responses are handled reactively by the request retry path.
+# Proxy health is tracked and used for smart failover.
 
 def _normalize_proxy_line(raw: str) -> Optional[str]:
     s = str(raw or "").strip()
@@ -210,6 +216,95 @@ def _normalize_proxy_line(raw: str) -> Optional[str]:
     if len(parts) == 4:
         return f"http://{parts[2]}:{parts[3]}@{parts[0]}:{parts[1]}"
     return None
+
+
+def _load_proxy_health() -> None:
+    global _PROXY_HEALTH
+    with _PROXY_HEALTH_LOCK:
+        if os.path.exists(_PROXY_HEALTH_FILE):
+            try:
+                with open(_PROXY_HEALTH_FILE, "r", encoding="utf-8") as f:
+                    _PROXY_HEALTH = json.load(f)
+            except Exception:
+                _PROXY_HEALTH = {}
+
+
+def _save_proxy_health() -> None:
+    with _PROXY_HEALTH_LOCK:
+        try:
+            tmp = _PROXY_HEALTH_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(_PROXY_HEALTH, f)
+            os.replace(tmp, _PROXY_HEALTH_FILE)
+        except Exception:
+            pass
+
+
+def _init_proxy_health_for_url(proxy_url: str) -> None:
+    with _PROXY_HEALTH_LOCK:
+        if proxy_url not in _PROXY_HEALTH:
+            _PROXY_HEALTH[proxy_url] = {
+                "success": 0,
+                "failure": 0,
+                "last_ok": 0,
+                "last_fail": 0,
+                "latency_ms": 0,
+                "enabled": True,
+            }
+
+
+def _record_proxy_success(proxy_url: str, latency_ms: int = 0) -> None:
+    with _PROXY_HEALTH_LOCK:
+        if proxy_url not in _PROXY_HEALTH:
+            _init_proxy_health_for_url(proxy_url)
+        h = _PROXY_HEALTH[proxy_url]
+        h["success"] = h.get("success", 0) + 1
+        h["last_ok"] = int(time.time())
+        if latency_ms:
+            h["latency_ms"] = int((h.get("latency_ms", 0) * 0.8) + (latency_ms * 0.2))
+    _save_proxy_health()
+
+
+def _record_proxy_failure(proxy_url: str, error: str = "") -> None:
+    with _PROXY_HEALTH_LOCK:
+        if proxy_url not in _PROXY_HEALTH:
+            _init_proxy_health_for_url(proxy_url)
+        h = _PROXY_HEALTH[proxy_url]
+        h["failure"] = h.get("failure", 0) + 1
+        h["last_fail"] = int(time.time())
+    _save_proxy_health()
+
+
+def _set_proxy_enabled(proxy_url: str, enabled: bool) -> None:
+    with _PROXY_HEALTH_LOCK:
+        if proxy_url not in _PROXY_HEALTH:
+            _init_proxy_health_for_url(proxy_url)
+        _PROXY_HEALTH[proxy_url]["enabled"] = enabled
+    _save_proxy_health()
+
+
+def get_proxy_health() -> Dict[str, Dict[str, Any]]:
+    with _PROXY_HEALTH_LOCK:
+        return dict(_PROXY_HEALTH)
+
+
+def _get_proxy_score(proxy_url: str) -> float:
+    """Higher = better. Prefers low failure rate, recent success, low latency."""
+    with _PROXY_HEALTH_LOCK:
+        h = _PROXY_HEALTH.get(proxy_url, {})
+    if not h.get("enabled", True):
+        return -1.0
+    total = h.get("success", 0) + h.get("failure", 0)
+    if total == 0:
+        return 100.0  # untested proxy gets priority
+    failure_rate = h.get("failure", 0) / total
+    age_ok = time.time() - h.get("last_ok", 0) if h.get("last_ok") else 0
+    age_fail = time.time() - h.get("last_fail", 0) if h.get("last_fail") else 0
+    # Score: 100 * (1 - failure_rate) + latency_bonus - age_penalty
+    score = 100.0 * (1.0 - failure_rate)
+    score -= max(0, (age_fail - 300) / 60) * 2  # penalty if failed recently (<5 min)
+    score -= h.get("latency_ms", 0) / 100.0  # slight latency penalty
+    return max(score, -50.0)
 
 
 def reload_proxies(extra_raw: str = "") -> List[str]:
@@ -230,6 +325,7 @@ def reload_proxies(extra_raw: str = "") -> List[str]:
         if p and p not in seen:
             seen.add(p)
             cleaned.append(p)
+            _init_proxy_health_for_url(p)
     with _IP_LOCK:
         _PROXY_LIST_CACHE = cleaned
     return cleaned
@@ -264,6 +360,7 @@ def get_proxy_count() -> int:
         return len(_PROXY_LIST_CACHE)
 
 
+_load_proxy_health()
 reload_proxies()
 
 
@@ -290,16 +387,26 @@ def _pick_egress_proxy(exclude: Optional[set] = None) -> Optional[str]:
     with _IP_LOCK:
         if not _PROXY_LIST_CACHE:
             return None
-        n = len(_PROXY_LIST_CACHE)
-        for step in range(n):
-            idx = (_PROXY_RR_IDX + step) % n
-            cand = _PROXY_LIST_CACHE[idx]
+        # Score all available proxies, prefer healthy ones
+        available = []
+        for cand in _PROXY_LIST_CACHE:
             if exclude and cand in exclude:
                 continue
-            _PROXY_RR_IDX = (idx + 1) % n
+            score = _get_proxy_score(cand)
+            available.append((score, cand))
+        if not available:
+            return None
+        # Sort by score descending, then round-robin among top scorers
+        available.sort(key=lambda x: x[0], reverse=True)
+        top_score = available[0][0]
+        top_proxies = [p for s, p in available if s >= top_score - 1.0]
+        # Round-robin among top proxies
+        for step in range(len(top_proxies)):
+            idx = (_PROXY_RR_IDX + step) % len(top_proxies)
+            cand = top_proxies[idx]
+            _PROXY_RR_IDX = (idx + 1) % len(top_proxies)
             return cand
-        _PROXY_RR_IDX = (_PROXY_RR_IDX + 1) % n
-        return _PROXY_LIST_CACHE[0]
+        return top_proxies[0]
 
 
 def get_shared_generator_pool() -> ThreadPoolExecutor:
@@ -1554,6 +1661,7 @@ class AccountGenerator:
             p_url = _pick_egress_proxy()
             sess = _build_session(proxy_url=p_url)
             local_errs: List[str] = []
+            start_time = time.time()
             try:
                 _emit(f"Generating bot #{slot_num} ({clean_prefix}0000)...")
                 acc = cls.create_one(
@@ -1562,6 +1670,9 @@ class AccountGenerator:
                     owner_username=owner_username, group_id=group_id,
                 )
                 if acc:
+                    latency_ms = int((time.time() - start_time) * 1000)
+                    if p_url:
+                        _record_proxy_success(p_url, latency_ms)
                     with done_lock:
                         done_counter[0] += 1
                         cur_done = done_counter[0]
@@ -1574,9 +1685,12 @@ class AccountGenerator:
                     cls.last_rate_limited = True
                     _emit(f"[RATE-LIMIT] Bot #{slot_num} rejected upstream — retrying reactively...")
 
+                if p_url:
+                    _record_proxy_failure(p_url, reason)
                 _emit(f"[WARN] Retrying bot #{slot_num} ({reason})...")
                 p_url2 = _pick_egress_proxy(exclude={p_url} if p_url else None)
                 sess2 = _build_session(proxy_url=p_url2)
+                retry_start = time.time()
                 try:
                     retry_acc = cls.create_one(
                         region=region, prefix=clean_prefix, session=sess2, active_mode=active_mode,
@@ -1589,12 +1703,17 @@ class AccountGenerator:
                     except Exception:
                         pass
                 if retry_acc:
+                    latency_ms = int((time.time() - retry_start) * 1000)
+                    if p_url2:
+                        _record_proxy_success(p_url2, latency_ms)
                     with done_lock:
                         done_counter[0] += 1
                         cur_done = done_counter[0]
                     j_tag = " | Clan Join Sent" if retry_acc.get("clan_joined") else ""
                     _emit(f"[CREATED_OK] {cur_done}/{target_count} Created: {retry_acc.get('name')} | UID: {retry_acc.get('uid')}{j_tag}")
                     return retry_acc
+                if p_url2:
+                    _record_proxy_failure(p_url2, local_errs[-1] if local_errs else "retry failed")
                 if local_errs:
                     errs.append(local_errs[-1])
                 if "429" in (local_errs[-1] if local_errs else ""):
