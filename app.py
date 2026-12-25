@@ -26,7 +26,7 @@ import uuid
 import warnings
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 if sys.platform == "win32":
     try:
@@ -74,6 +74,8 @@ from message_ids import MESSAGE_ID_TO_NAME
 from guest_generator import (
     AccountGenerator,
     Config as GenConfig,
+    AES_KEYS as GEN_AES_KEYS,
+    AES_IVS as GEN_AES_IVS,
     build_login_and_data_payloads,
     fetch_version_config,
     get_cooldown_info,
@@ -88,6 +90,20 @@ from guest_generator import (
     _PROXY_HEALTH,
     _save_proxy_health,
     _build_session,
+    _headers_f,
+    _headers_g,
+    _make_msdk_ua,
+    _client_ip_headers,
+    _prefix_https,
+    _decode_raw_fields,
+    _raw_key_iv_from_fields,
+    _jwt_account_id,
+    _decode_jwt_payload,
+    _pd_get,
+    _PROTO_SCAN_OFFSETS,
+    normalize_region,
+    normalize_server_region,
+    region_matches,
 )
 
 # ==================== CONFIGURATION ====================
@@ -171,16 +187,22 @@ REGION_CLIENT_URLS = {
 
 
 def _default_client_url(region: str = "BD") -> str:
-    return REGION_CLIENT_URLS.get(str(region or "BD").upper(), "https://clientbp.ppmainecoonghj.com")
+    reg_raw = str(region or "BD").upper()
+    reg_srv = normalize_server_region(reg_raw)
+    reg_x = normalize_region(reg_raw)
+    return REGION_CLIENT_URLS.get(
+        reg_srv,
+        REGION_CLIENT_URLS.get(reg_x, "https://clientbp.ppmainecoonghj.com"),
+    )
 
 
 def _normalize_server_url(url: Optional[str], region: str = "BD") -> str:
-    reg = str(region or "BD").upper()
+    reg_x = normalize_region(region or "BD")
     u = str(url or "").strip().rstrip("/")
-    if reg == "IND":
+    if reg_x == "IND":
         if not u or "client.ind.freefiremobile.com" in u or "ppmainecoonghj.com" in u:
             return "https://clientbp.freefireind.in"
-    return u or _default_client_url(reg)
+    return u or _default_client_url(region)
 
 
 _sessions: Dict[str, dict] = {}
@@ -743,13 +765,32 @@ def _get_device_for_uid(uid: str) -> dict:
                 devs = {}
         k = str(uid)
         if k in devs and isinstance(devs[k], dict) and devs[k].get("unique_device_id"):
-            if not devs[k].get("client_ip"):
-                devs[k]["client_ip"] = random.choice([
+            dev = dict(devs[k])
+            if not dev.get("client_ip"):
+                dev["client_ip"] = random.choice([
                     f"103.{random.randint(4,15)}.{random.randint(0,255)}.{random.randint(1,254)}",
                     f"27.{random.randint(123,147)}.{random.randint(0,255)}.{random.randint(1,254)}",
                     f"202.{random.randint(134,140)}.{random.randint(0,255)}.{random.randint(1,254)}",
                 ])
-            return devs[k]
+            if not dev.get("model"):
+                dev["model"] = "OPPO CPH2643"
+            brand = str(dev.get("brand") or str(dev["model"]).split()[0] or "OPPO")
+            dev["brand"] = brand
+            if not dev.get("ua_model"):
+                mdl = str(dev["model"])
+                dev["ua_model"] = mdl[len(brand) + 1:] if mdl.startswith(brand + " ") else mdl
+            if not dev.get("android_ver"):
+                m_av = re.search(r"Android OS\s+([0-9]+)", str(dev.get("system_software") or ""))
+                dev["android_ver"] = m_av.group(1) if m_av else "16"
+            if not dev.get("device_model_full"):
+                dev["device_model_full"] = str(dev["model"])
+            if not dev.get("gpu_renderer"):
+                dev["gpu_renderer"] = "Adreno (TM) 618"
+            if not dev.get("gpu_version"):
+                dev["gpu_version"] = "OpenGL ES 3.2"
+            if not dev.get("system_software"):
+                dev["system_software"] = "Android OS 10 / API-29 (QQ3A.200805.001/135998ea76)"
+            return dev
         nd = {
             "unique_device_id": f"Google|{uuid.uuid4()}",
             "client_ip": random.choice([
@@ -760,8 +801,26 @@ def _get_device_for_uid(uid: str) -> dict:
             ]),
             "brand": "Xiaomi",
             "model": "Xiaomi POCO X3",
+            "ua_model": "POCO X3",
+            "android_ver": "10",
+            "device_model_full": "Xiaomi POCO X3",
             "gpu_renderer": "Adreno (TM) 618",
+            "gpu_version": "OpenGL ES 3.2",
             "system_software": "Android OS 10 / API-29 (QQ3A.200805.001/135998ea76)",
+            "storage_total": 106805,
+            "storage_avail": 28887,
+            "storage_free": 29411,
+            "carrier": "airtel",
+            "network_type": "WIFI",
+            "metric_62": 851,
+            "gl_mode": "OpenGLES2",
+            "metric_92": 7996,
+            "metric_95": 62000000,
+            "cur_rate": '{"cur_rate":[60,90,120],"support_etc2":false}',
+            "metric_104": 45586,
+            "install_dir_prefix": "~~AQRclkSvUtZzKYfkOEv3TQ==",
+            "install_dir_suffix": "ZIjFIh7IC8dQE5ZWXuRsLg==",
+            "oauth_device_id": f"02-{uuid.uuid4()}",
         }
         devs[k] = nd
         if len(devs) > 2500:
@@ -1323,55 +1382,236 @@ async def start_game_battle_royale(region: str, client_version: str, writer: asy
 
 
 # ==================== CLAN / GUILD JOIN ====================
-def _create_clan_payload(clan_id: str) -> Optional[bytes]:
+async def _post_rotating_async(
+    url: str, headers: Dict[str, str], raw_proto: bytes,
+    timeout_total: float = 20.0,
+) -> Tuple[Optional[int], bytes]:
+    """Exact APK L.z rotation: AES-CBC key idx 0 -> 1 -> 2; next key only on HTTP 500."""
+    session = _get_shared_aiohttp_session()
+    last_status: Optional[int] = None
+    last_content = b""
+    for idx in range(len(GEN_AES_KEYS)):
+        cipher = AES.new(GEN_AES_KEYS[idx], AES.MODE_CBC, GEN_AES_IVS[idx])
+        payload = cipher.encrypt(pad(raw_proto, AES.block_size))
+        try:
+            async with session.post(
+                url, headers=headers, data=payload,
+                timeout=aiohttp.ClientTimeout(total=timeout_total),
+            ) as resp:
+                last_status = resp.status
+                last_content = await resp.read()
+        except Exception:
+            return None, b""
+        if last_status != 500 or idx == len(GEN_AES_KEYS) - 1:
+            return last_status, last_content
+    return last_status, last_content
+
+
+def _clan_error_from_raw(raw: bytes) -> Optional[str]:
+    """Exact C0042x.a error extraction."""
     try:
-        raw = encode_varint(0x08) + encode_varint(int(clan_id))
-        return AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(raw, AES.block_size))
+        if not raw:
+            return None
+        text = raw.decode("utf-8", errors="replace")
+        if text.startswith("{"):
+            try:
+                j = json.loads(text)
+                if isinstance(j, dict):
+                    if "ok" in j and not bool(j.get("ok")):
+                        return str(j.get("error") or j.get("message") or "ok=false")
+                    if "code" in j:
+                        try:
+                            if int(j.get("code") or 0) != 0:
+                                return f"code={j.get('code')} {j.get('message', '')}".strip()
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+        up = text.upper()
+        if "ALREADY_IN_CLAN" in up:
+            return None
+        if "APPLY_FULL" in up or "CLAN_APPLY_LIST_FULL" in up:
+            return "APPLY_FULL (Pending request queue is full on Approval guild)"
+        if "CLAN_FULL" in up:
+            return "CLAN_FULL (Guild member slots are full)"
+        if "CLAN_LEVEL_LIMIT" in up:
+            return "CLAN_LEVEL_LIMIT (Bot level too low for guild)"
+        if "CLAN_NOT_FOUND" in up:
+            return "CLAN_NOT_FOUND (Guild ID does not exist)"
+        if "INVALID_CLAN" in up:
+            return "INVALID_CLAN (Invalid Guild ID)"
+        if "PERMISSION_DENIED" in up:
+            return "PERMISSION_DENIED (Join restricted by guild settings)"
+        if "ERR_CLAN" in up or "ERR_APPLY" in up:
+            return text.strip()[:160] or "ERR_CLAN"
     except Exception:
-        return None
+        pass
+    return None
+
+
+async def _clan_is_member_async(
+    clan_id: int, jwt_token: str, base: str, account_id: Any,
+) -> bool:
+    """Exact C0042x.h: GetPlayerPersonalShow(1=account_id) -> field6 -> field1 == clan_id."""
+    try:
+        acct = int(str(account_id or "0").strip())
+        cid = int(clan_id)
+    except Exception:
+        return False
+    if acct <= 0 or cid <= 0:
+        return False
+    try:
+        proto = create_proto({1: acct})
+        hdrs = _headers_g(jwt_token, base, "OB56", "2022.3.47f1")
+        hdrs["Content-Type"] = "application/octet-stream"
+        status, content = await _post_rotating_async(
+            f"{base}/GetPlayerPersonalShow", hdrs, proto, timeout_total=12.0,
+        )
+        if status != 200 or not content or len(content) < 10:
+            return False
+        raw = _decode_raw_fields(content)
+        f6 = raw.get(6)
+        if isinstance(f6, (bytes, bytearray)) and len(f6) > 0:
+            inner = _decode_raw_fields(bytes(f6))
+            if inner.get(1) == cid:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+async def _clan_is_pending_async(clan_id: int, jwt_token: str, base: str) -> bool:
+    """Exact C0042x.d: GetClanMainPageInfo {1: clan_id, 2: 1} -> field1 -> field9 == 2."""
+    try:
+        proto = create_proto({1: int(clan_id), 2: 1})
+        hdrs = _headers_g(jwt_token, base, "OB56", "2022.3.47f1")
+        hdrs["Content-Type"] = "application/octet-stream"
+        status, content = await _post_rotating_async(
+            f"{base}/GetClanMainPageInfo", hdrs, proto, timeout_total=12.0,
+        )
+        if status != 200 or not content or len(content) < 10:
+            return False
+        raw = _decode_raw_fields(content)
+        f1 = raw.get(1)
+        if isinstance(f1, (bytes, bytearray)) and len(f1) > 0:
+            inner = _decode_raw_fields(bytes(f1))
+            if inner.get(9) == 2:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+async def _clan_external_join_async(
+    cid: int, clan_id: str, region: str, uid: Any, password: Any,
+    jwt_token: str, base: str, account_id: Any,
+) -> Tuple[bool, str]:
+    try:
+        reg = str(region or "IND").strip().upper() or "IND"
+        q = urlencode([
+            ("uid", str(uid)),
+            ("pass", str(password)),
+            ("clan_id", str(clan_id)),
+            ("region", reg),
+        ])
+        ext_url = str(getattr(GenConfig, "EXTERNAL_JOIN_URL", "https://ariyan-join-a9x.vercel.app/join"))
+        url = f"{ext_url}?{q}"
+        session = _get_shared_aiohttp_session()
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=15.0)) as r:
+            status = r.status
+            body_txt = await r.text()
+        if status != 200:
+            return False, f"External join HTTP {status}"
+        if body_txt.startswith("{"):
+            try:
+                j = json.loads(body_txt)
+                ok_val = j.get("ok", j.get("success", True))
+                if not bool(ok_val):
+                    err = j.get("error") or j.get("message") or "External API rejected"
+                    return False, f"External join failed: {err}"
+            except Exception:
+                pass
+        if await _clan_is_member_async(cid, jwt_token, base, account_id):
+            return True, f"External API joined Guild {clan_id} (verified)"
+        return True, f"External join request sent for Guild {clan_id} (Pending Approval)"
+    except Exception as exc:
+        return False, f"Join error: {str(exc)[:120]}"
 
 
 async def join_clan(jwt_token: str, clan_id: str, region: str = "BD",
-                    server_url: Optional[str] = None, release_version: Optional[str] = None) -> Tuple[bool, str]:
+                    server_url: Optional[str] = None, release_version: Optional[str] = None,
+                    uid: Any = None, password: Any = None, account_id: Any = None,
+                    client_ip: Optional[str] = None, allow_external: bool = True) -> Tuple[bool, str]:
     try:
-        if not clan_id or not str(clan_id).strip().isdigit() or not jwt_token:
+        cid_str = str(clan_id or "").strip()
+        if not cid_str.isdigit():
+            return False, f"Invalid Guild ID: {cid_str}"
+        try:
+            cid_int = int(cid_str)
+        except Exception:
+            return False, f"Invalid numeric Guild ID: {cid_str}"
+        if cid_int <= 0:
+            return False, f"Invalid Guild ID: {cid_str}"
+        if not jwt_token:
             return False, "Invalid clan_id or token"
-        payload = _create_clan_payload(clan_id)
-        if not payload:
-            return False, "Payload construction failed"
+        reg_upper = str(region or "IND").strip().upper() or "IND"
+        reg_x = normalize_region(reg_upper)
+        default_base = "https://clientbp.freefireind.in" if reg_x == "IND" else "https://clientbp.ppmainecoonghj.com"
+        base = default_base
+        srv = _prefix_https(server_url)
+        if srv and not (reg_x == "IND" and "ppmainecoonghj.com" in srv):
+            base = srv
+        base = base.rstrip("/")
         rel_ver = release_version
         if not rel_ver:
-            rel_ver, _, _ = await _get_version_config_cached(region)
-        base_url = _normalize_server_url(server_url, region)
-        hdrs = {
-            "Expect": "100-continue",
-            "Authorization": f"Bearer {jwt_token}",
-            "X-Unity-Version": "2018.4.12f1",
-            "X-GA": "v1 1",
-            "ReleaseVersion": str(rel_ver or GenConfig.RELEASE_VER),
-            "Content-Type": "application/octet-stream",
-            "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 11; SM-A305F)",
-            "Host": base_url.replace("https://", "").replace("http://", "").split("/")[0],
-            "Connection": "Keep-Alive",
-        }
-        session = _get_shared_aiohttp_session()
-        last_err = ""
-        for ep in ("/RequestJoinClan", "/ApplyJoinClan"):
-            url = f"{base_url}{ep}"
             try:
-                async with session.post(url, headers=hdrs, data=payload) as resp:
-                    raw_b = await resp.read()
-                    if resp.status == 200:
-                        low_txt = raw_b.decode("latin1", errors="ignore").lower()
-                        if any(ek in low_txt for ek in ("err_", "full", "level", "cooldown", "reject", "limit")):
-                            last_err = f"{ep}: {low_txt[:80]}"
-                            continue
-                        bot_state.log(f"[CLAN] Join Request Sent for Guild {clan_id} ({region} | {rel_ver})", "success")
-                        return True, f"HTTP 200 ({ep})"
-                    last_err = raw_b.decode("utf-8", errors="ignore")[:100]
-            except Exception as e:
-                last_err = str(e)[:100]
-        return False, last_err
+                rel_ver, _, _ = await _get_version_config_cached(region)
+            except Exception:
+                rel_ver = GenConfig.RELEASE_VER
+        acct_id = account_id if (account_id is not None and str(account_id) != "") else _jwt_account_id(jwt_token)
+
+        direct_msg = "Guild join request failed"
+        if jwt_token and base:
+            try:
+                proto = create_proto({1: cid_int})
+                hdrs = _headers_g(jwt_token, base, rel_ver or GenConfig.RELEASE_VER, "2018.4.12f1")
+                hdrs["Content-Type"] = "application/octet-stream"
+                status, content = await _post_rotating_async(
+                    f"{base}/RequestJoinClan", hdrs, proto, timeout_total=15.0,
+                )
+                if status == 200:
+                    err = _clan_error_from_raw(content)
+                    if err is not None:
+                        direct_msg = f"Server rejected join: {err}"
+                    else:
+                        if await _clan_is_member_async(cid_int, jwt_token, base, acct_id):
+                            bot_state.log(f"[CLAN] Joined Guild {cid_str} (verified member)", "success")
+                            return True, f"Joined Guild {cid_str} (verified member)"
+                        if await _clan_is_pending_async(cid_int, jwt_token, base):
+                            bot_state.log(f"[CLAN] Join request sent to Guild {cid_str} (Pending Approval)", "success")
+                            return True, f"Join request sent to Guild {cid_str} (Pending Approval)"
+                        direct_msg = f"Join did not complete on Open Guild {cid_str} (not a member)"
+                elif status is None:
+                    direct_msg = "Direct join error: network error"
+                else:
+                    try:
+                        msg_txt = (content or b"").decode("utf-8", errors="replace").strip()[:120]
+                    except Exception:
+                        msg_txt = ""
+                    direct_msg = f"Direct join HTTP {status}" + (f" ({msg_txt})" if msg_txt else "")
+            except Exception as exc:
+                direct_msg = f"Direct join error: {str(exc)[:100]}"
+
+        if allow_external and uid and password:
+            ext_ok, ext_msg = await _clan_external_join_async(
+                cid_int, cid_str, reg_upper, uid, password, jwt_token, base, acct_id,
+            )
+            if ext_ok:
+                return True, ext_msg
+            if direct_msg and direct_msg not in ext_msg:
+                return False, f"{ext_msg} (direct: {direct_msg})"
+            return False, ext_msg
+        return False, direct_msg
     except Exception as e:
         return False, str(e)
 
@@ -1667,105 +1907,318 @@ def _extract_raw_key_iv(resp_bytes: bytes, offset: int = 0) -> Tuple[bytes, byte
 
 
 async def get_payload(access_token: str, open_id: str, platform: Any, version: str,
-                      lang_code="en", region="BD", uid_hint: Optional[str] = None) -> Tuple[bytes, bytes]:
+                      lang_code: Optional[str] = None, region="BD", uid_hint: Optional[str] = None) -> Tuple[bytes, bytes]:
     dev = _get_device_for_uid(str(uid_hint or open_id))
     return build_login_and_data_payloads(
         access_token, open_id, platform, version, lang_code=lang_code, region=region,
-        client_ip=dev.get("client_ip"), device_id=dev.get("unique_device_id")
+        client_ip=dev.get("client_ip"), device_id=dev.get("unique_device_id"),
+        device_profile=dev,
     )
 
 
-async def gl_major_login(payload: bytes, login_url: str, release_version: str) -> Optional[Any]:
-    url = f"{login_url.rstrip('/')}/MajorLogin"
-    host = login_url.replace("https://", "").replace("http://", "").split("/")[0] or "loginbp.ppmainecoonghj.com"
-    hdrs = {
-        "Host": host,
-        "Accept": "*/*",
-        "Accept-Encoding": "deflate, gzip",
-        "Authorization": "Bearer ",
-        "Content-Type": "application/x-www-form-urlencoded",
-        "ReleaseVersion": release_version,
-        "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-        "X-GA": "v1 1",
-        "X-GA-SV": str(int(time.time())),
-        "X-Unity-Version": "2018.4.12f1",
-    }
+async def gl_major_login(payload: bytes, login_url: str, release_version: str,
+                         access_token: Optional[str] = None, client_ip: Optional[str] = None,
+                         retries: int = 3) -> Optional[Any]:
+    login_base = _prefix_https(str(login_url or "").strip().rstrip("/") or "https://loginbp.ppmainecoonghj.com")
+    url = f"{login_base}/MajorLogin"
     _BAN_STATUS = {2, 3, 8, 9, 10, 14, 15}
     _BAN_WORDS = ("protection bypass", "ban", "suspend", "frozen", "freeze", "terminated", "block", "disabled", "restricted")
-    try:
-        session = _get_shared_aiohttp_session()
-        async with session.post(url, headers=hdrs, data=payload) as r:
-            if r.status != 200:
-                return None
-            resp_bytes = await r.read()
-            low_raw = resp_bytes.decode("latin1", errors="ignore").lower()
-            if any(w in low_raw for w in ("protection bypass", "suspended", "account banned")):
-                return "BANNED"
+    session = _get_shared_aiohttp_session()
+    for attempt in range(retries):
+        hdrs = _headers_f(
+            access_token or "", login_base, release_version,
+            "application/x-www-form-urlencoded", client_ip, "2018.4.12f1",
+        )
+        try:
+            status, resp_bytes = await _post_rotating_async(url, hdrs, payload, timeout_total=25.0)
+        except Exception:
+            status, resp_bytes = None, b""
+        if status is None:
+            if attempt + 1 < retries:
+                await asyncio.sleep(0.25 * (attempt + 1))
+            continue
+        low_raw = (resp_bytes or b"").decode("latin1", errors="ignore").lower()
+        if any(w in low_raw for w in ("account banned", "account_ban", "err_ban", "protection bypass", "suspended", "frozen")):
+            return "BANNED"
+        if status != 200 or len(resp_bytes or b"") < 40:
+            if attempt + 1 < retries:
+                await asyncio.sleep(2.5 if status == 429 else 0.25 * (attempt + 1))
+            continue
+
+        text_u = resp_bytes.decode("utf-8", errors="ignore")
+        selected: Dict[str, Any] = {}
+        selected_off = 0
+        f8: Any = None
+        if len(resp_bytes) > 64:
+            m64 = decode_protobuf_dict(resp_bytes[64:])
+            if m64:
+                selected = m64
+                selected_off = 64
+                f8 = _pd_get(m64, 8)
+        if not (isinstance(f8, str) and f8.startswith("eyJ")):
+            m0 = decode_protobuf_dict(resp_bytes)
+            r0 = _decode_raw_fields(resp_bytes)
+            f8_0 = _pd_get(m0, 8)
+            if (isinstance(f8_0, str) and f8_0.startswith("eyJ")) or (22 in r0 and 23 in r0):
+                selected = m0
+                selected_off = 0
+                f8 = f8_0
+        if not (isinstance(f8, str) and f8.startswith("eyJ")):
             best = None
             best_score = -1
             best_off = 0
-            for off in [0, 64, 48, 32, 80, 16, 128, 8, 96, 60, 56, 40, 24, 20]:
+            for off in _PROTO_SCAN_OFFSETS:
                 if off >= len(resp_bytes):
                     continue
-                cb = resp_bytes[off:]
-                cand = decode_protobuf_dict(cb)
+                cand = decode_protobuf_dict(resp_bytes[off:])
                 if not cand:
                     continue
-                keys = set(cand.keys())
-                has_jwt = ("8" in keys) or (8 in keys)
-                has_url = ("10" in keys) or (10 in keys)
-                if not has_jwt:
-                    st = cand.get("2", {}).get("data") if isinstance(cand.get("2"), dict) else cand.get("2")
-                    msg = cand.get("5", {}).get("data") if isinstance(cand.get("5"), dict) else cand.get("5")
-                    if st in _BAN_STATUS or (msg and any(w in str(msg).lower() for w in _BAN_WORDS)):
-                        return "BANNED"
-                score = len(cand) + (100 if has_jwt else 0) + (50 if has_url else 0)
+                v8 = _pd_get(cand, 8)
+                if not (isinstance(v8, str) and v8.startswith("eyJ")):
+                    continue
+                score = len(cand) + 100 + (50 if _pd_get(cand, 10) is not None else 0)
                 if score > best_score:
                     best = cand
                     best_score = score
                     best_off = off
-                if has_jwt and has_url:
-                    break
-            if best:
-                ak, iv = _extract_raw_key_iv(resp_bytes, best_off)
-                best["__AES_AK__"] = ak
-                best["__IV_I__"] = iv
-            return best
-    except Exception:
-        return None
+            if best is not None:
+                selected = best
+                selected_off = best_off
+                f8 = _pd_get(best, 8)
+        if not (isinstance(f8, str) and f8.startswith("eyJ")):
+            m = re.search(r"eyJ[A-Za-z0-9_\-.=]+", text_u)
+            if not m:
+                m = re.search(r"eyJ[A-Za-z0-9_\-.=]+", resp_bytes.decode("latin1", errors="ignore"))
+            if m:
+                f8 = m.group(0)
+                selected = dict(selected)
+                selected["8"] = {"type": "str", "data": f8}
+        if not (isinstance(f8, str) and f8.startswith("eyJ") and len(f8) > 10):
+            if attempt + 1 < retries:
+                await asyncio.sleep(0.15)
+            continue
 
+        # Detect ban payloads in non-JWT candidates.
+        for cand_off in (selected_off, 0, 64):
+            if cand_off >= len(resp_bytes):
+                continue
+            cand = decode_protobuf_dict(resp_bytes[cand_off:])
+            if not cand:
+                continue
+            st = _pd_get(cand, 2)
+            msg = _pd_get(cand, 5)
+            if st in _BAN_STATUS or (msg and any(w in str(msg).lower() for w in _BAN_WORDS)):
+                return "BANNED"
 
-async def gl_get_login_data(payload: bytes, jwt_token: str, server_url: str, release_version: str) -> Optional[dict]:
-    _base = (server_url or "https://clientbp.ppmainecoonghj.com").rstrip("/")
-    url = f"{_base}/GetLoginData"
-    _host = _base.replace("https://", "").replace("http://", "").split("/")[0] or "clientbp.ppmainecoonghj.com"
-    hdrs = {
-        "Host": _host,
-        "Accept": "*/*",
-        "Accept-Encoding": "deflate, gzip",
-        "Authorization": f"Bearer {jwt_token}",
-        "Content-Type": "application/x-www-form-urlencoded",
-        "ReleaseVersion": release_version,
-        "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-        "X-GA": "v1 1",
-        "X-GA-SV": str(int(time.time())),
-        "X-Unity-Version": "2018.4.12f1",
-    }
-    try:
-        session = _get_shared_aiohttp_session()
-        async with session.post(url, headers=hdrs, data=payload) as r:
-            if r.status != 200:
-                return None
-            content = await r.read()
-            for off in [0, 64, 48, 32, 80, 16, 128, 8]:
-                if off >= len(content):
+        jwt = f8
+        jwt_payload = _decode_jwt_payload(jwt)
+        raw = _decode_raw_fields(resp_bytes[selected_off:])
+        ak, iv = _raw_key_iv_from_fields(raw)
+        if ak is None or iv is None:
+            for off in _PROTO_SCAN_OFFSETS:
+                if off >= len(resp_bytes):
                     continue
-                cand = decode_protobuf_dict(content[off:])
-                if cand and len(cand) >= 3:
-                    return cand
+                raw2 = _decode_raw_fields(resp_bytes[off:])
+                ak2, iv2 = _raw_key_iv_from_fields(raw2)
+                if ak2 is not None and iv2 is not None:
+                    ak, iv = ak2, iv2
+                    break
+        server_url_raw = _prefix_https(_pd_get(selected, 10))
+        server_time = _pd_get(selected, 21)
+        try:
+            server_time_i = int(server_time or 0)
+        except Exception:
+            server_time_i = 0
+        if server_time_i <= 0:
+            server_time_i = int(time.time())
+        account_id = jwt_payload.get("account_id")
+        if account_id is None or str(account_id) == "":
+            account_id = _pd_get(selected, 1) or ""
+        lock_region = str(jwt_payload.get("lock_region") or jwt_payload.get("noti_region") or "")
+
+        best = dict(selected)
+        best["__RAW_HEX__"] = resp_bytes.hex()
+        best["__OFFSET__"] = selected_off
+        best["__JWT__"] = jwt
+        best["__ACCOUNT_ID__"] = str(account_id)
+        best["__LOCK_REGION__"] = lock_region
+        best["__SERVER_URL__"] = server_url_raw
+        best["__SERVER_TIME__"] = server_time_i
+        if ak is not None and iv is not None:
+            best["__AES_AK__"] = ak
+            best["__IV_I__"] = iv
+        if server_url_raw:
+            best["10"] = {"type": "str", "data": server_url_raw}
+        if account_id is not None and str(account_id) != "":
+            best["1"] = {"type": "str", "data": str(account_id)}
+        best["21"] = {"type": "int", "data": server_time_i}
+        return best
+    return None
+
+
+async def gl_get_login_data(payload: bytes, jwt_token: str, server_url: str, release_version: str,
+                            client_ip: Optional[str] = None, retries: int = 2) -> Optional[dict]:
+    _base = _prefix_https(server_url or "https://clientbp.ppmainecoonghj.com").rstrip("/")
+    url = f"{_base}/GetLoginData"
+    for attempt in range(retries):
+        hdrs = _headers_f(
+            jwt_token or "", _base, release_version,
+            "application/x-www-form-urlencoded", client_ip, "2018.4.12f1",
+        )
+        try:
+            status, content = await _post_rotating_async(url, hdrs, payload, timeout_total=25.0)
+        except Exception:
+            status, content = None, b""
+        if status == 200 and content and len(content) >= 40:
+            selected = decode_protobuf_dict(content)
+            if selected and ("14" not in selected and "16" not in selected) and len(content) > 64:
+                m64 = decode_protobuf_dict(content[64:])
+                if m64 and ("14" in m64 or "16" in m64):
+                    selected = m64
+            if selected and "14" not in selected and "16" not in selected:
+                best = None
+                best_score = -1
+                for off in _PROTO_SCAN_OFFSETS:
+                    if off >= len(content):
+                        continue
+                    cand = decode_protobuf_dict(content[off:])
+                    if not cand:
+                        continue
+                    score = len(cand) + (100 if ("14" in cand or 14 in cand) else 0) + (50 if ("6" in cand or 6 in cand) else 0)
+                    if score > best_score:
+                        best = cand
+                        best_score = score
+                if best:
+                    selected = best
+            if selected:
+                s32 = _pd_get(selected, 32)
+                s16 = _pd_get(selected, 16)
+                if not (isinstance(s32, str) and ":" in s32) and isinstance(s16, str) and ":" in s16:
+                    selected["32"] = {"type": "str", "data": s16}
+                return selected
+        if attempt + 1 < retries:
+            await asyncio.sleep(0.35)
+    return None
+
+
+def _app_parse_grant_token(rj: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(rj, dict):
         return None
+    data = rj.get("data") if isinstance(rj.get("data"), dict) else rj
+    open_id = data.get("open_id") or rj.get("open_id")
+    access_token = data.get("access_token") or rj.get("access_token")
+    if open_id and access_token:
+        try:
+            platform = int(data.get("platform", rj.get("platform", 4)) or 4)
+        except Exception:
+            platform = 4
+        return {"open_id": str(open_id), "access_token": str(access_token), "platform": platform}
+    return None
+
+
+def _app_grant_is_banned(rj: Any) -> bool:
+    if not isinstance(rj, dict):
+        return False
+    data = rj.get("data") if isinstance(rj.get("data"), dict) else {}
+    ec = rj.get("error_code", rj.get("code", rj.get("errno", data.get("error_code", 0))))
+    try:
+        ec_i = int(ec or 0)
     except Exception:
-        return None
+        ec_i = 0
+    if ec_i in (1013, 1014, 1015, 10013, 10014, 10015, 4026531857):
+        return True
+    msg = str(rj.get("error_message") or rj.get("message") or rj.get("error") or "").lower()
+    return any(w in msg for w in ("ban", "suspend", "frozen", "terminated", "protection bypass"))
+
+
+async def _app_grant_token(
+    uid: str, password: str, region: str, lang: str,
+    dev: Dict[str, Any], cli: httpx.AsyncClient, retries: int = 3,
+) -> Any:
+    """Exact L.p: form flow first (3 tries), then signed compact JSON (3 tries)."""
+    device_id = str(dev.get("oauth_device_id") or "").strip() or f"02-{uuid.uuid4()}"
+    dev["oauth_device_id"] = device_id
+    form_body = urlencode([
+        ("uid", str(uid)),
+        ("password", str(password)),
+        ("response_type", "token"),
+        ("client_type", "2"),
+        ("device_id", device_id),
+        ("client_secret", GenConfig.CLIENT_SECRET),
+        ("client_id", str(GenConfig.APP_ID)),
+    ]).encode("utf-8")
+    form_headers = {
+        "Host": "100067.connect.garena.com",
+        "User-Agent": _make_msdk_ua(lang=lang, region=region, device_profile=dev),
+        "Accept": "application/json",
+        "Accept-Encoding": "gzip",
+        "Connection": "Keep-Alive",
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+    for attempt in range(retries):
+        try:
+            resp = await cli.post(GenConfig.URL_TOKEN_GRANT_FORM, headers=form_headers, content=form_body)
+            if resp.status_code == 403:
+                return "BANNED"
+            if resp.status_code == 200:
+                try:
+                    rj = resp.json()
+                except Exception:
+                    rj = None
+                if _app_grant_is_banned(rj):
+                    return "BANNED"
+                tok = _app_parse_grant_token(rj)
+                if tok:
+                    return tok
+            elif resp.status_code == 429:
+                await asyncio.sleep(2.0)
+                continue
+        except Exception:
+            pass
+        if attempt + 1 < retries:
+            await asyncio.sleep(0.35 * (attempt + 1))
+
+    uid_txt = str(uid).strip()
+    uid_json = str(int(uid_txt)) if uid_txt.isdigit() else json.dumps(uid_txt)
+    signed_body = (
+        '{"client_id":100067,"client_secret":' + json.dumps(GenConfig.CLIENT_SECRET)
+        + ',"client_type":2,"device_id":' + json.dumps(device_id)
+        + ',"password":' + json.dumps(str(password))
+        + ',"response_type":"token","uid":' + uid_json + '}'
+    ).encode("utf-8")
+    sig = hmac.new(GenConfig.API_SECRET_KEY.encode(), signed_body, hashlib.sha256).hexdigest()
+    signed_headers = {
+        "Connection": "Keep-Alive",
+        "Accept": "application/json",
+        "Accept-Encoding": "gzip",
+        "Content-Type": "application/json; charset=utf-8",
+        "Host": "100067.connect.garena.com",
+        "User-Agent": _make_msdk_ua(lang=lang, region=region, device_profile=dev),
+        "Authorization": f"Signature {sig}",
+    }
+    for attempt in range(retries):
+        try:
+            resp = await cli.post(GenConfig.URL_TOKEN_GRANT, headers=signed_headers, content=signed_body)
+            if resp.status_code == 403:
+                return "BANNED"
+            if resp.status_code == 200:
+                try:
+                    rj = resp.json()
+                except Exception:
+                    rj = None
+                if _app_grant_is_banned(rj):
+                    return "BANNED"
+                tok = _app_parse_grant_token(rj)
+                if tok:
+                    return tok
+            elif resp.status_code == 429:
+                await asyncio.sleep(2.5)
+                continue
+        except Exception:
+            pass
+        if attempt + 1 < retries:
+            await asyncio.sleep(0.4 * (attempt + 1))
+    return None
 
 
 async def process_account_uid_pass(uid: str, password: str, region_override: Optional[str] = None) -> Optional[Any]:
@@ -1773,7 +2226,12 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
     if cached and cached.get("functional_addrs"):
         return cached
 
-    region = (region_override or "BD").upper()
+    region = str(region_override or "BD").strip().upper() or "BD"
+    if region == "ALL":
+        region = "IND"
+    reg_x = normalize_region(region)
+    reg_server = normalize_server_region(region)
+    lang_server = GenConfig.REGION_LANG.get(reg_server, "en")
     release_v, app_version, login_url = await _get_version_config_cached(region)
 
     if os.path.exists(ACCOUNTS_FILE):
@@ -1824,57 +2282,28 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
         except Exception:
             pass
 
-    _BAN_CODES = {1013, 1014, 1015, 10013, 10014, 10015, 4026531857}
-    _BAN_WORDS = ("ban", "suspend", "frozen", "freeze", "terminated", "blocked", "disabled", "restricted")
-
     try:
-        access_token = open_id = None
-        platform = 4
         cli = _get_app_http_client()
-        hdrs_grant = {
-            "Host": "100067.connect.garena.com",
-            "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 12; SM-G998B Build/SP1A.210812.016)",
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Accept-Encoding": "gzip, deflate, br",
-            "Connection": "close",
-        }
-        grant_data = {
-            "uid": str(uid),
-            "password": password,
-            "response_type": "token",
-            "client_type": "2",
-            "client_secret": HEX_KEY,
-            "client_id": "100067",
-        }
-        for attempt in range(4):
-            resp = await cli.post("https://100067.connect.garena.com/oauth/guest/token/grant", headers=hdrs_grant, data=grant_data)
-            if resp.status_code == 403:
-                return "BANNED"
-            if resp.status_code == 200:
-                rj = resp.json()
-                open_id = rj.get("open_id")
-                access_token = rj.get("access_token")
-                platform = rj.get("platform", 4)
-                if open_id and access_token:
-                    break
-                ec = rj.get("error_code") or rj.get("code") or rj.get("errno")
-                em = str(rj.get("error_message") or rj.get("msg") or "").lower()
-                if (ec in _BAN_CODES) or any(w in em for w in _BAN_WORDS):
-                    return "BANNED"
-            if resp.status_code == 429:
-                await asyncio.sleep(1.5 * (attempt + 1))
-                continue
-            await asyncio.sleep(0.4)
-
-        if not (open_id and access_token):
-            return None
-
         dev = _get_device_for_uid(str(uid))
+        # Exact P.j/L.p: token grant UA uses L.u(raw) with L.s(L.u(raw)).
+        grant_res = await _app_grant_token(str(uid), str(password), reg_server, lang_server, dev, cli)
+        if grant_res == "BANNED":
+            return "BANNED"
+        if not isinstance(grant_res, dict):
+            return None
+        open_id = grant_res["open_id"]
+        access_token = grant_res["access_token"]
+        platform = grant_res.get("platform", 4)
+
         major_payload, login_payload = build_login_and_data_payloads(
-            access_token, open_id, platform, app_version, region=region,
-            client_ip=dev.get("client_ip"), device_id=dev.get("unique_device_id")
+            access_token, open_id, platform, app_version, None, region,
+            client_ip=dev.get("client_ip"), device_id=dev.get("unique_device_id"),
+            device_profile=dev,
         )
-        res_json = await gl_major_login(major_payload, login_url, release_v)
+        res_json = await gl_major_login(
+            major_payload, login_url, release_v,
+            access_token=access_token, client_ip=dev.get("client_ip"),
+        )
         if res_json == "BANNED":
             return "BANNED"
         if not res_json:
@@ -1888,18 +2317,71 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
                 return rj[k]
             return None
 
-        jwt_token = _gd(res_json, 8)
-        region_res = _gd(res_json, 2) or region
-        server_url_raw = _normalize_server_url(_gd(res_json, 10), region_res)
-        account_id = _gd(res_json, 1)
-        server_time = _gd(res_json, 21)
-        aes_ak = res_json.get("__AES_AK__") or AES_KEY
-        iv_i = res_json.get("__IV_I__") or AES_IV
+        jwt_token = res_json.get("__JWT__") or _gd(res_json, 8)
+        region_res = res_json.get("__LOCK_REGION__") or _gd(res_json, 2) or region
+        server_url_raw = res_json.get("__SERVER_URL__") or _gd(res_json, 10)
+        account_id = res_json.get("__ACCOUNT_ID__") or _gd(res_json, 1)
+        server_time = res_json.get("__SERVER_TIME__") or _gd(res_json, 21)
+        aes_ak = res_json.get("__AES_AK__") or _gd(res_json, 22) or _gd(res_json, 24) or AES_KEY
+        iv_i = res_json.get("__IV_I__") or _gd(res_json, 23) or _gd(res_json, 25) or AES_IV
 
         if not jwt_token:
             return None
 
-        ld_res = await gl_get_login_data(login_payload, jwt_token, server_url_raw, release_v)
+        # Exact P.a: if JWT lock_region != requested region, ChooseRegion then MajorLogin again.
+        region_ok = region_matches(region_res, region)
+        if not region_ok or not server_url_raw:
+            try:
+                login_base = _prefix_https(str(login_url or "").strip().rstrip("/"))
+
+                async def _choose_region(code: str) -> bool:
+                    hdrs_cr = _headers_f(
+                        jwt_token, login_base, release_v,
+                        "application/x-www-form-urlencoded", dev.get("client_ip"), "2022.3.47f1",
+                    )
+                    hdrs_cr["Expect"] = "100-continue"
+                    st, _ = await _post_rotating_async(
+                        f"{login_base}/ChooseRegion", hdrs_cr,
+                        create_proto({1: code}), timeout_total=20.0,
+                    )
+                    return st == 200
+
+                if not region_ok:
+                    chose = await _choose_region(region)
+                    if not chose and reg_x == "IND":
+                        await _choose_region("IN")
+                else:
+                    await _choose_region(region)
+                await asyncio.sleep(0.15)
+                major_payload2, login_payload2 = build_login_and_data_payloads(
+                    access_token, open_id, platform, app_version, None, region,
+                    client_ip=dev.get("client_ip"), device_id=dev.get("unique_device_id"),
+                    device_profile=dev,
+                )
+                res_json2 = await gl_major_login(
+                    major_payload2, login_url, release_v,
+                    access_token=access_token, client_ip=dev.get("client_ip"),
+                )
+                if isinstance(res_json2, dict):
+                    res_json = res_json2
+                    login_payload = login_payload2
+                    jwt_token = res_json.get("__JWT__") or _gd(res_json, 8) or jwt_token
+                    region_res = res_json.get("__LOCK_REGION__") or _gd(res_json, 2) or region_res
+                    server_url_raw = res_json.get("__SERVER_URL__") or _gd(res_json, 10)
+                    account_id = res_json.get("__ACCOUNT_ID__") or _gd(res_json, 1) or account_id
+                    server_time = res_json.get("__SERVER_TIME__") or _gd(res_json, 21) or server_time
+                    aes_ak = res_json.get("__AES_AK__") or aes_ak
+                    iv_i = res_json.get("__IV_I__") or iv_i
+            except Exception:
+                pass
+        if not server_url_raw:
+            return None
+        server_url_raw = _normalize_server_url(server_url_raw, region_res)
+
+        ld_res = await gl_get_login_data(
+            login_payload, jwt_token, server_url_raw, release_v,
+            client_ip=dev.get("client_ip"),
+        )
 
         def _gf(k, d=None):
             if not ld_res:
@@ -1912,8 +2394,8 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
         nickname = _gf(4) or generate_random_name()
         level = int(_gf(6, 1) or 1)
         exp = int(_gf(7, 0) or 0)
-        likes = int(_gf(8, 0) or 0)
-        func_addrs = _gf(14) or ("202.81.106.94:39699" if region_res != "IND" else "")
+        likes = int(_gf(21, _gf(8, 0)) or 0)
+        func_addrs = _gf(14) or ("202.81.106.94:39699" if normalize_region(region_res) != "IND" else "")
         info_addrs = _gf(32) or "202.81.106.13:39801"
 
         account_data = {
@@ -1975,10 +2457,17 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
 
     clan_id = clan_override or os.environ.get("AUTO_JOIN_CLAN_ID", "")
     if clan_id and account_data.get("token"):
+        try:
+            _dev_ip = _get_device_for_uid(uid_str).get("client_ip")
+        except Exception:
+            _dev_ip = account_data.get("client_ip")
         asyncio.create_task(join_clan(
             account_data["token"], clan_id, region=region,
             server_url=account_data.get("server_url"),
             release_version=account_data.get("release_version"),
+            uid=account_data.get("uid"), password=account_data.get("password"),
+            account_id=account_data.get("account_id"), client_ip=_dev_ip,
+            allow_external=True,
         ))
 
     if group_id not in _team_states:
@@ -2416,7 +2905,16 @@ async def create_four_accounts(
                 srv_u = _normalize_server_url(a.get("server_url"), region)
                 rel_u = a.get("release_version") or live_rel
                 join_targets.append(a)
-                join_tasks.append(join_clan(tok_val, str(clan_id), region=region, server_url=srv_u, release_version=rel_u))
+                try:
+                    _dev_ip = _get_device_for_uid(str(a.get("uid"))).get("client_ip")
+                except Exception:
+                    _dev_ip = a.get("client_ip")
+                join_tasks.append(join_clan(
+                    tok_val, str(clan_id), region=region, server_url=srv_u, release_version=rel_u,
+                    uid=a.get("uid"), password=a.get("password"),
+                    account_id=a.get("account_id"), client_ip=_dev_ip,
+                    allow_external=True,
+                ))
         if join_tasks:
             try:
                 res_list = await asyncio.wait_for(asyncio.gather(*join_tasks, return_exceptions=True), timeout=8.0)
@@ -3635,37 +4133,27 @@ async def fetch_clan_info_live(clan_id: str, region: str = "BD", force: bool = F
     cands = _pick_clan_auth_candidates(region)
     if cands:
         try:
-            rel_ver, _, _ = await _get_version_config_cached(region)
-            req_msg = infoClan_pb2.GuildReq()
-            req_msg.guildId = int(cid)
-            req_msg.garena = 1
-            payload = AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(req_msg.SerializeToString(), AES.block_size))
-            hc = _get_app_http_client()
+            # Exact C0042x.g: GetClanMainPageInfo/GetClanMembers {1: clan_id, 2: 1}, L.g OB56/2018.4.12f1 + rotation.
+            payload = create_proto({1: int(cid), 2: 1})
             for tok, base_url, srv_t in cands[:4]:
-                hdrs = {
-                    "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-                    "Accept": "*/*",
-                    "Accept-Encoding": "deflate, gzip",
-                    "Authorization": f"Bearer {tok}",
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-GA": "v1 1",
-                    "X-GA-SV": str(srv_t if srv_t > 0 else int(now)),
-                    "ReleaseVersion": str(rel_ver or GenConfig.RELEASE_VER),
-                    "X-Unity-Version": "2018.4.12f1",
-                    "Host": base_url.replace("https://", "").replace("http://", "").split("/")[0],
-                }
+                base = _prefix_https(base_url).rstrip("/")
+                hdrs = _headers_g(tok, base, "OB56", "2018.4.12f1")
                 try:
-                    r = await hc.post(f"{base_url}/GetClanMainPageInfo", headers=hdrs, content=payload)
-                    if r.status_code == 200 and r.content and len(r.content) >= 10:
-                        parsed = _extract_guild_main_info(r.content, cid, region)
+                    status, content = await _post_rotating_async(
+                        f"{base}/GetClanMainPageInfo", hdrs, payload, timeout_total=15.0,
+                    )
+                    if status == 200 and content and len(content) >= 10:
+                        parsed = _extract_guild_main_info(content, cid, region)
                         if parsed:
                             info_res, m_map = parsed
                             member_glory_map.update(m_map)
                             sync_ok = True
                     try:
-                        rm = await hc.post(f"{base_url}/GetClanMembers", headers=hdrs, content=payload)
-                        if rm.status_code == 200 and rm.content and len(rm.content) >= 6:
-                            extracted = _extract_member_glory(rm.content)
+                        status2, content2 = await _post_rotating_async(
+                            f"{base}/GetClanMembers", hdrs, payload, timeout_total=15.0,
+                        )
+                        if status2 == 200 and content2 and len(content2) >= 6:
+                            extracted = _extract_member_glory(content2)
                             if extracted:
                                 member_glory_map.update(extracted)
                                 sync_ok = True
