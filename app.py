@@ -26,6 +26,7 @@ import uuid
 import warnings
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 if sys.platform == "win32":
     try:
@@ -832,6 +833,15 @@ async def _cleanup_network_clients(app=None):
         _APP_HTTP_CLIENT = None
 
 
+# DNS-over-HTTPS fallback resolvers: NextDNS + AdGuard first, public resolvers after.
+_DOH_RESOLVERS: Tuple[Tuple[str, Dict[str, str]], ...] = (
+    ("https://c7c1e5.dns.nextdns.io/dns-query?name={host}&type=A", {"accept": "application/dns-json"}),
+    ("https://dns.adguard.com/resolve?name={host}&type=A", {"accept": "application/dns-json"}),
+    ("https://1.1.1.1/dns-query?name={host}&type=A", {"accept": "application/dns-json", "Host": "cloudflare-dns.com"}),
+    ("https://8.8.8.8/resolve?name={host}&type=A", {"accept": "application/json"}),
+)
+
+
 async def resolve_host_cloudflare(hostname: str) -> str:
     try:
         socket.inet_aton(hostname)
@@ -851,12 +861,10 @@ async def resolve_host_cloudflare(hostname: str) -> str:
             return ip
     except Exception:
         pass
-    for url, hdrs in (
-        (f"https://1.1.1.1/dns-query?name={hostname}&type=A", {"accept": "application/dns-json", "Host": "cloudflare-dns.com"}),
-        (f"https://8.8.8.8/resolve?name={hostname}&type=A", {"accept": "application/json"}),
-    ):
+    for url_tpl, hdrs in _DOH_RESOLVERS:
         try:
             cli = _get_app_http_client()
+            url = url_tpl.format(host=quote(str(hostname), safe=""))
             resp = await cli.get(url, headers=hdrs, timeout=2.5)
             if resp.status_code == 200:
                 answers = resp.json().get("Answer", [])
@@ -1795,7 +1803,7 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
                                 "uid": str(uid),
                                 "password": password or str(acc.get("password")),
                                 "account_id": str(acc.get("account_id") or uid),
-                                "nickname": acc.get("name") or generate_random_name("PGEbot"),
+                                "nickname": acc.get("name") or generate_random_name(),
                                 "region": (region_override or acc.get("region") or region).upper(),
                                 "level": int(acc.get("level", 2) or 2),
                                 "exp": int(acc.get("exp", 48) or 48),
@@ -1901,7 +1909,7 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
                 return v["data"]
             return v if v is not None else d
 
-        nickname = _gf(4) or generate_random_name("PGEbot")
+        nickname = _gf(4) or generate_random_name()
         level = int(_gf(6, 1) or 1)
         exp = int(_gf(7, 0) or 0)
         likes = int(_gf(8, 0) or 0)
@@ -1956,7 +1964,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
 
     bot_state.register_account(
         uid=uid_str,
-        nickname=account_data.get("nickname", generate_random_name("PGEbot")),
+        nickname=account_data.get("nickname", generate_random_name()),
         region=region,
         level=account_data.get("level", 1),
         exp=account_data.get("exp", 0),
@@ -2372,7 +2380,7 @@ async def create_four_accounts(
                     lambda: AccountGenerator.generate_batch(
                         count=count,
                         region=region,
-                        prefix="PGEbot",
+                        prefix=GenConfig.NICK_PREFIX,
                         active_mode=True,
                         callback=_prog,
                         clan_id=str(clan_id),
@@ -2475,7 +2483,7 @@ async def create_four_accounts(
                 "uid": uid_s,
                 "password": str(a["password"]),
                 "account_id": str(a.get("account_id") or uid_s),
-                "nickname": str(a.get("name") or a.get("nickname") or generate_random_name("PGEbot")),
+                "nickname": str(a.get("name") or a.get("nickname") or generate_random_name()),
                 "region": region,
                 "level": int(a.get("level", 2) or 2),
                 "exp": int(a.get("exp", 48) or 48),
@@ -2510,7 +2518,7 @@ async def create_four_accounts(
             launched_acc_ids.append(acc_id_s)
             bot_state.register_account(
                 uid=acc_id_s,
-                nickname=str(a.get("name") or a.get("nickname") or generate_random_name("PGEbot")),
+                nickname=str(a.get("name") or a.get("nickname") or generate_random_name()),
                 region=region,
                 level=int(a.get("level", 2) or 2),
                 exp=int(a.get("exp", 48) or 48),
@@ -3116,7 +3124,7 @@ async def api_teams(request):
             bots_live.append({
                 "uid": str(live.get("uid") or gid),
                 "auth_uid": auid,
-                "nickname": live.get("nickname") or a.get("nickname") or generate_random_name("PGEbot"),
+                "nickname": live.get("nickname") or a.get("nickname") or generate_random_name(),
                 "status": st,
                 "is_paused": paused,
                 "active_matches": am,
@@ -3382,7 +3390,7 @@ async def api_squad_info(request):
             account_id = str(a.get("account_id", "")).strip()
             acc_info = bot_state.get_account(auth_uid) or bot_state.get_account(account_id)
             token = acc_info.get("token") or (token_cache.get(auth_uid) or {}).get("token") or a.get("jwt_token") or a.get("token") or ""
-            nickname = acc_info.get("nickname") or a.get("nickname") or generate_random_name("PGEbot")
+            nickname = acc_info.get("nickname") or a.get("nickname") or generate_random_name()
             bots.append({
                 "nickname": nickname,
                 "account_id": account_id or auth_uid,
@@ -4105,7 +4113,7 @@ async def main():
                         "uid": uid,
                         "password": pwd,
                         "account_id": str(a.get("account_id") or uid),
-                        "nickname": str(a.get("nickname") or generate_random_name("PGEbot")),
+                        "nickname": str(a.get("nickname") or generate_random_name()),
                         "region": reg,
                         "level": int(a.get("level", 2) or 2),
                         "exp": int(a.get("exp", 48) or 48),

@@ -104,7 +104,7 @@ class Config:
 
     BRAND = "◤PG◢ E-SPORTS"
     PASSWORD_PREFIX = "PG"
-    NICK_PREFIX = "PGEbot"
+    NICK_PREFIX = "P"
 
 
 REGIONAL_IPS = {
@@ -581,7 +581,7 @@ def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: 
 
 
 SUPERSCRIPT_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
-BOT_NAME_PREFIX = "PGEbot"
+BOT_NAME_PREFIX = Config.NICK_PREFIX
 
 
 def normalize_name_prefix(prefix: Optional[str]) -> str:
@@ -589,9 +589,9 @@ def normalize_name_prefix(prefix: Optional[str]) -> str:
     return cleaned if cleaned else BOT_NAME_PREFIX
 
 
-def generate_random_name(prefix: str = BOT_NAME_PREFIX) -> str:
+def generate_random_name(prefix: Optional[str] = None) -> str:
     base = normalize_name_prefix(prefix)
-    digits = random.choice((4, 5))
+    digits = random.choice((6, 7, 8))
     suffix = str(random.randint(10 ** (digits - 1), (10 ** digits) - 1))
     return f"{base}{suffix}"
 
@@ -1294,7 +1294,7 @@ class AccountGenerator:
     def create_one(
         cls,
         region: str = "BD",
-        prefix: str = "PGEbot",
+        prefix: Optional[str] = None,
         session: Optional[requests.Session] = None,
         custom_password: Optional[str] = None,
         output_filename: Optional[str] = None,
@@ -1622,7 +1622,7 @@ class AccountGenerator:
         cls,
         count: int = 4,
         region: str = "BD",
-        prefix: str = "PGEbot",
+        prefix: Optional[str] = None,
         active_mode: bool = True,
         callback=None,
         bio: Optional[str] = None,
@@ -1663,7 +1663,7 @@ class AccountGenerator:
             local_errs: List[str] = []
             start_time = time.time()
             try:
-                _emit(f"Generating bot #{slot_num} ({clean_prefix}0000)...")
+                _emit(f"Generating bot #{slot_num} ({clean_prefix}<random>)...")
                 acc = cls.create_one(
                     region=region, prefix=clean_prefix, session=sess, active_mode=active_mode,
                     bio=bio, clan_id=clan_id, error_out=local_errs, proxy_url=p_url,

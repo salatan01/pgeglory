@@ -1172,7 +1172,7 @@ button.team-mini{font:inherit;color:inherit;text-align:left;width:100%}
         <div class="brand-tag">Operator Cockpit</div>
         <span class="version-badge" style="margin-top:6px">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
-          <span>v3</span>
+          <span>v4</span>
         </span>
       </div>
     </div>
@@ -1242,7 +1242,7 @@ button.team-mini{font:inherit;color:inherit;text-align:left;width:100%}
         <div class="sync-pill" id="syncPill"><span class="live-dot"></span><span>Live sync</span><em id="lastSync">—</em></div>
         <span class="version-badge" id="versionBadge" title="PG E-SPORTS Cockpit Version">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
-          <span>v3</span>
+          <span>v4</span>
         </span>
         <button class="icon-btn" id="refreshBtn" type="button" title="Refresh all data" aria-label="Refresh all data">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"></path><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"></path></svg>
@@ -1433,7 +1433,7 @@ button.team-mini{font:inherit;color:inherit;text-align:left;width:100%}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 19h16"></path></svg>
                 Launch Parameters
               </h3>
-              <p>Choose the server region, target guild and squad size. Every bot gets a compact PGEbot identity.</p>
+              <p>Choose the server region, target guild and squad size. Every bot gets a compact P + number identity.</p>
             </div>
             <form id="deployForm" novalidate>
               <div class="form-row">
@@ -2268,7 +2268,7 @@ function renderOverview(){
     $('fleetMiniList').innerHTML = sorted.map(function(a){
       var key = statusKey(a);
       var dotColor = key === 'online' ? 'var(--green)' : (key === 'matching' ? 'var(--cyan)' : (key === 'paused' ? 'var(--amber)' : (key === 'connecting' ? 'var(--blue)' : 'var(--red)')));
-      return '<div class="fleet-mini"><span class="bot-dot" style="background:' + dotColor + '"></span><strong>' + esc(a.nickname || 'PGEbot') + '</strong><span>' + esc(statusLabel(a)) + ' · Lv ' + esc(a.level || 1) + '</span></div>';
+      return '<div class="fleet-mini"><span class="bot-dot" style="background:' + dotColor + '"></span><strong>' + esc(a.nickname || 'P') + '</strong><span>' + esc(statusLabel(a)) + ' · Lv ' + esc(a.level || 1) + '</span></div>';
     }).join('');
   }
 
@@ -2463,14 +2463,14 @@ function renderSquads(){
     var botRows = bots.length ? bots.map(function(b){
       var key = statusKey(b);
       var cls = key === 'online' ? 'status-green' : (key === 'matching' ? 'status-cyan' : (key === 'paused' ? 'status-amber' : (key === 'connecting' ? 'status-blue' : 'status-red')));
-      return '<tr><td><strong>' + esc(b.nickname || 'PGEbot') + '</strong></td>' +
+      return '<tr><td><strong>' + esc(b.nickname || 'P') + '</strong></td>' +
         '<td><span class="status-chip ' + cls + '"><span class="dot"></span>' + esc(statusLabel(b)) + '</span></td>' +
         '<td>Lv ' + esc(b.level || 1) + '</td>' +
         '<td>' + fmtNum(b.matches_played) + '</td>' +
         '<td>+' + fmtNum(b.gained_exp) + '</td>' +
         '<td>' + fmtNum(b.clan_glory) + '</td></tr>';
     }).join('') : accounts.map(function(a){
-      return '<tr><td><strong>' + esc(a.nickname || 'PGEbot') + '</strong></td><td><span class="status-chip status-muted"><span class="dot"></span>Connect</span></td><td>Lv ' + esc(a.level || 1) + '</td><td>0</td><td>+0</td><td>0</td></tr>';
+      return '<tr><td><strong>' + esc(a.nickname || 'P') + '</strong></td><td><span class="status-chip status-muted"><span class="dot"></span>Connect</span></td><td>Lv ' + esc(a.level || 1) + '</td><td>0</td><td>+0</td><td>0</td></tr>';
     }).join('');
     var syncBadge = info.sync_ok
       ? '<span class="badge green">Synced</span>'
@@ -2534,7 +2534,7 @@ function renderFleet(){
     var paused = key === 'paused';
     var initial = String(a.nickname || 'P').trim().slice(0, 1).toUpperCase() || 'P';
     return '<tr>' +
-      '<td><div class="bot-id"><div class="bot-avatar">' + esc(initial) + '</div><div><strong>' + esc(a.nickname || 'PGEbot') + '</strong><span>UID ' + esc(uid) + '</span></div></div></td>' +
+      '<td><div class="bot-id"><div class="bot-avatar">' + esc(initial) + '</div><div><strong>' + esc(a.nickname || 'P') + '</strong><span>UID ' + esc(uid) + '</span></div></div></td>' +
       '<td><span class="region-chip">' + esc(String(a.region || 'BD').toUpperCase()) + '</span></td>' +
       '<td>' + statusChip(a) + '</td>' +
       '<td class="num">Lv ' + esc(a.level || 1) + '</td>' +

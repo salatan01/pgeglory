@@ -1,6 +1,6 @@
 # ◤PG◢ E-SPORTS — PG Glory
 
-A private, single-operator cockpit for deploying and monitoring **PGEbot** squads in Free Fire guilds. One password, one operator — no accounts, no payments, no multi-user system. Launch parallel guest-bot squads into a guild, watch the live fleet, and track guild glory from one dashboard.
+A private, single-operator cockpit for deploying and monitoring **P-number** bot squads in Free Fire guilds. One password, one operator — no accounts, no payments, no multi-user system. Launch parallel guest-bot squads into a guild, watch the live fleet, and track guild glory from one dashboard.
 
 ![PG E-SPORTS crest](assets/pg-logo.svg)
 
