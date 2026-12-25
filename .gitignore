@@ -11,6 +11,10 @@ settings.json.tmp
 teams/
 data/
 *.log
+# Root-level runtime state
+clan_history.json
+devices.json
+token_cache.json
 
 # Local design-review tooling (skill clone + visit records)
 /unslop-anything/

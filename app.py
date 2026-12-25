@@ -104,6 +104,7 @@ from guest_generator import (
     normalize_region,
     normalize_server_region,
     region_matches,
+    cancel_generation,
 )
 
 # ==================== CONFIGURATION ====================
@@ -136,7 +137,7 @@ _ENV_ACCESS_PASSWORD = str(
 )
 DEFAULT_ACCESS_PASSWORD = "admin"
 OPERATOR_USERNAME = "operator"
-GENERATE_BATCH_TIMEOUT = 90.0
+GENERATE_BATCH_TIMEOUT = 180.0
 
 # Battle Royale Configuration (Strictly BR Mode)
 BR_MODE_ID = 1
@@ -1514,7 +1515,9 @@ async def _clan_external_join_async(
             ("clan_id", str(clan_id)),
             ("region", reg),
         ])
-        ext_url = str(getattr(GenConfig, "EXTERNAL_JOIN_URL", "https://ariyan-join-a9x.vercel.app/join"))
+        ext_url = str(getattr(GenConfig, "EXTERNAL_JOIN_URL", "") or "").strip()
+        if not ext_url:
+            return False, "External join disabled"
         url = f"{ext_url}?{q}"
         session = _get_shared_aiohttp_session()
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=15.0)) as r:
@@ -1583,6 +1586,14 @@ async def join_clan(jwt_token: str, clan_id: str, region: str = "BD",
                     err = _clan_error_from_raw(content)
                     if err is not None:
                         direct_msg = f"Server rejected join: {err}"
+                        up_err = str(err).upper()
+                        if "ALREADY_IN" in up_err or "SAME_CLAN" in up_err:
+                            if await _clan_is_member_async(cid_int, jwt_token, base, acct_id):
+                                bot_state.log(f"[CLAN] Already in Guild {cid_str} (verified member)", "success")
+                                return True, f"Already in Guild {cid_str} (verified member)"
+                            if await _clan_is_pending_async(cid_int, jwt_token, base):
+                                bot_state.log(f"[CLAN] Join request already pending for Guild {cid_str}", "success")
+                                return True, f"Join request already pending for Guild {cid_str} (Pending Approval)"
                     else:
                         if await _clan_is_member_async(cid_int, jwt_token, base, acct_id):
                             bot_state.log(f"[CLAN] Joined Guild {cid_str} (verified member)", "success")
@@ -1599,10 +1610,19 @@ async def join_clan(jwt_token: str, clan_id: str, region: str = "BD",
                     except Exception:
                         msg_txt = ""
                     direct_msg = f"Direct join HTTP {status}" + (f" ({msg_txt})" if msg_txt else "")
+                    up_txt = msg_txt.upper()
+                    if ("ALREADY_IN" in up_txt or "SAME_CLAN" in up_txt) and jwt_token and base:
+                        if await _clan_is_member_async(cid_int, jwt_token, base, acct_id):
+                            bot_state.log(f"[CLAN] Already in Guild {cid_str} (verified member)", "success")
+                            return True, f"Already in Guild {cid_str} (verified member)"
+                        if await _clan_is_pending_async(cid_int, jwt_token, base):
+                            bot_state.log(f"[CLAN] Join request already pending for Guild {cid_str}", "success")
+                            return True, f"Join request already pending for Guild {cid_str} (Pending Approval)"
             except Exception as exc:
                 direct_msg = f"Direct join error: {str(exc)[:100]}"
 
-        if allow_external and uid and password:
+        ext_url = str(getattr(GenConfig, "EXTERNAL_JOIN_URL", "") or "").strip()
+        if allow_external and uid and password and ext_url:
             ext_ok, ext_msg = await _clan_external_join_async(
                 cid_int, cid_str, reg_upper, uid, password, jwt_token, base, acct_id,
             )
@@ -1614,6 +1634,25 @@ async def join_clan(jwt_token: str, clan_id: str, region: str = "BD",
         return False, direct_msg
     except Exception as e:
         return False, str(e)
+
+
+# br_engine's built-in join uses the legacy single-key OB payload and gets 503
+# on the current server. Route its worker join through the APK-native flow above.
+async def _br_engine_join_clan(
+    jwt_token: str, clan_id: Any, region_hint: Optional[str] = None,
+    server_url: Optional[str] = None,
+):
+    reg = str(region_hint or "BD").strip().upper() or "BD"
+    return await join_clan(
+        jwt_token, clan_id, region=reg, server_url=server_url,
+        allow_external=False,
+    )
+
+
+try:
+    br_engine.join_clan = _br_engine_join_clan
+except Exception:
+    pass
 
 
 # ==================== UDP MATCH RUNNER (BATTLE ROYALE) ====================
@@ -2880,6 +2919,10 @@ async def create_four_accounts(
             )
         except asyncio.TimeoutError:
             accounts = []
+            try:
+                cancel_generation()
+            except Exception:
+                pass
             launch_meta["error"] = "Guest generation timed out. Try again or check your connection."
             _prog(f"[ERR] {launch_meta['error']}")
             return []
@@ -3294,6 +3337,8 @@ async def api_logs_clear(request):
 
 
 async def _begin_squad_launch(s: dict, region: str, guild_id: str, count: int) -> str:
+    if bot_state.creating:
+        raise ValueError("Generation already in progress — wait for the current launch to finish")
     launch_id = secrets.token_hex(6)
     owner_clean = str((s or {}).get("username") or OPERATOR_USERNAME)
     bot_state.launches[launch_id] = {

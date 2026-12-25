@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ◤PG◢ E-SPORTS — Fast & Stable Guest Account Generator, Bio Updater & Clan Join Helper
-- Parallel direct-IP and proxy deployments with no artificial pacing or cooldown
-- Reactive detection of real upstream 429 responses (retried only when the server rejects)
+- Parallel direct-IP and proxy deployments with shared register pacing + 429 backoff
+- Dead proxies skipped automatically so generation falls back to direct egress
 - Rotating HTTP/HTTPS proxy support (PROXY_URLS env or data/proxies.txt)
 - Dynamic OB version propagation + GetLoginData retry + detailed Clan Join diagnostics
 """
@@ -101,7 +101,8 @@ class Config:
     URL_TOKEN_GRANT_FORM = "https://100067.connect.garena.com/oauth/guest/token/grant"
     URL_DATADOME_SDK = "https://api-sdk.datadome.co/sdk/"
     DATADOME_KEY = "AE3F04AD3F0D3A462481A337485081"
-    EXTERNAL_JOIN_URL = "https://ariyan-join-a9x.vercel.app/join"
+    # Opt-in legacy external join helper; disabled by default (old endpoint is dead).
+    EXTERNAL_JOIN_URL = os.environ.get("PG_EXTERNAL_JOIN_URL", "").strip()
     URL_MAJOR_LOGIN = "https://loginbp.ppmainecoonghj.com/MajorLogin"
     URL_MAJOR_REGISTER = "https://loginbp.ppmainecoonghj.com/MajorRegister"
     URL_NEWBIE_CHOICE = "https://loginbp.ppmainecoonghj.com/ChooseNewbieChoice"
@@ -287,8 +288,40 @@ _PROXY_HEALTH_FILE = os.path.join(DATA_DIR, "proxy_health.json")
 _PROXY_HEALTH_LOCK = threading.Lock()
 _PROXY_HEALTH: Dict[str, Dict[str, Any]] = {}  # proxy_url -> {success, failure, last_ok, last_fail, latency_ms, enabled}
 
-# No direct-IP pacing, semaphore, or pre-emptive cooldown: bots launch in parallel.
-# Real upstream 429 responses are handled reactively by the request retry path.
+# Shared guest:register pacing. A small queue gap plus a shared cooldown keeps
+# parallel creation from bursting the Garena edge into 429/503 responses.
+_REG_LOCK = threading.Lock()
+_LAST_REG_AT = 0.0
+_REG_MIN_GAP = 1.6
+_REG_COOLDOWN_UNTIL = 0.0
+
+# Single-flight guard + cooperative cancel for batch generation.
+_GEN_RUN_LOCK = threading.Lock()
+_GEN_ACTIVE_EVENT: Optional[threading.Event] = None
+_GEN_LOCAL = threading.local()
+
+
+def cancel_generation() -> None:
+    """Ask the in-flight generation batch to stop retrying/creating."""
+    ev = _GEN_ACTIVE_EVENT
+    if ev is not None:
+        ev.set()
+
+
+def _gen_cancelled() -> bool:
+    ev = getattr(_GEN_LOCAL, "cancel_event", None)
+    return bool(ev is not None and ev.is_set())
+
+
+def _gen_sleep(seconds: float) -> bool:
+    """Sleep, waking early if the current generation batch is cancelled."""
+    delay = max(0.0, float(seconds or 0.0))
+    ev = getattr(_GEN_LOCAL, "cancel_event", None)
+    if ev is not None:
+        return ev.wait(delay)
+    time.sleep(delay)
+    return False
+
 # Proxy health is tracked and used for smart failover.
 
 def _normalize_proxy_line(raw: str) -> Optional[str]:
@@ -469,15 +502,29 @@ def get_cooldown_status() -> Dict[str, Any]:
     }
 
 
+def _proxy_is_usable(proxy_url: str) -> bool:
+    """A proxy with failures and zero successes is dead; skip it and go direct."""
+    with _PROXY_HEALTH_LOCK:
+        h = _PROXY_HEALTH.get(proxy_url, {})
+    if not h.get("enabled", True):
+        return False
+    if int(h.get("success", 0) or 0) == 0 and int(h.get("failure", 0) or 0) >= 1:
+        return False
+    return True
+
+
 def _pick_egress_proxy(exclude: Optional[set] = None) -> Optional[str]:
     global _PROXY_RR_IDX
     with _IP_LOCK:
         if not _PROXY_LIST_CACHE:
             return None
-        # Score all available proxies, prefer healthy ones
+        # Score all available proxies, prefer healthy ones; skip dead proxies so
+        # the generator falls back to direct egress instead of failing over them.
         available = []
         for cand in _PROXY_LIST_CACHE:
             if exclude and cand in exclude:
+                continue
+            if not _proxy_is_usable(cand):
                 continue
             score = _get_proxy_score(cand)
             available.append((score, cand))
@@ -1233,6 +1280,7 @@ class GarenaClient:
         retries: Optional[int] = None,
         device_profile: Optional[Dict[str, Any]] = None,
     ) -> Optional[int]:
+        global _LAST_REG_AT, _REG_COOLDOWN_UNTIL
         urls = [Config.URL_GUEST_REGISTER]
         if gop_url and "connect.garena.com" in str(gop_url):
             alt = f"{str(gop_url).rstrip('/')}/api/v2/oauth/guest:register"
@@ -1247,14 +1295,32 @@ class GarenaClient:
         sig = hmac.new(Config.API_SECRET_KEY.encode(), data_str.encode(), hashlib.sha256).hexdigest()
 
         if retries is None:
-            p_cnt = get_proxy_count()
-            retries = min(4, p_cnt + 1) if p_cnt > 0 else 2
+            retries = 3
 
         bad_proxies = set()
         self.last_rate_limited = False
         self.last_error = ""
 
         for attempt in range(retries):
+            if _gen_cancelled():
+                return None
+            # Serialize and space out guest:register requests across all workers.
+            with _REG_LOCK:
+                while True:
+                    if _gen_cancelled():
+                        return None
+                    now = time.time()
+                    wait_until = max(
+                        _LAST_REG_AT + _REG_MIN_GAP + random.uniform(0.1, 0.5),
+                        _REG_COOLDOWN_UNTIL,
+                    )
+                    gap = wait_until - now
+                    if gap <= 0:
+                        break
+                    if _gen_sleep(min(gap, 1.0)):
+                        return None
+                _LAST_REG_AT = time.time()
+
             res_uid, retry_after = self._send_register_once(
                 urls[attempt % len(urls)], data_str, sig, lang, region,
                 device_profile=device_profile,
@@ -1266,25 +1332,39 @@ class GarenaClient:
             err_low = self.last_error.lower()
             is_rate = ("429" in err_low or "1006" in err_low or "too_many_requests" in err_low)
             is_proxy_fail = ("proxy" in err_low or "timed out" in err_low or "connection" in err_low)
+            is_5xx = any(code in err_low for code in ("http 500", "http 502", "http 503", "http 504"))
 
-            if self.proxy_url and (is_rate or is_proxy_fail or "503" in err_low):
+            if self.proxy_url and (is_rate or is_proxy_fail or is_5xx):
                 bad_proxies.add(self.proxy_url)
                 nxt = _pick_egress_proxy(exclude=bad_proxies)
                 if nxt and nxt not in bad_proxies:
                     self.switch_proxy(nxt)
                     continue
-                if is_proxy_fail:
-                    self.switch_proxy(None)
-                    continue
+                self.switch_proxy(None)
+                continue
 
             if is_rate:
                 self.last_rate_limited = True
+                try:
+                    wait_s = max(6.0, min(60.0, float(retry_after))) if retry_after else min(22.0, 6.0 * (attempt + 1))
+                except Exception:
+                    wait_s = min(22.0, 6.0 * (attempt + 1))
+                with _REG_LOCK:
+                    _REG_COOLDOWN_UNTIL = max(_REG_COOLDOWN_UNTIL, time.time() + wait_s)
                 retry_note = f" (Retry-After: {retry_after})" if retry_after else ""
-                self.last_error = f"Rate-limited (429){retry_note}: {self.last_error}"
+                self.last_error = f"Rate-limited (429){retry_note} — backing off {wait_s:.0f}s: {self.last_error}"
+                if attempt + 1 < retries:
+                    if _gen_sleep(wait_s):
+                        return None
+                    continue
                 return None
 
+            if is_5xx:
+                with _REG_LOCK:
+                    _REG_COOLDOWN_UNTIL = max(_REG_COOLDOWN_UNTIL, time.time() + 2.0 + attempt)
             if attempt + 1 < retries:
-                time.sleep(0.35 * (attempt + 1))
+                if _gen_sleep(0.5 * (attempt + 1)):
+                    return None
 
         return None
 
@@ -1308,7 +1388,8 @@ class GarenaClient:
                 if cookie:
                     headers = dict(headers)
                     headers["Cookie"] = cookie
-                    time.sleep(0.3)
+                    if _gen_sleep(0.3):
+                        return None, None
                     resp = self.session.post(url, headers=headers, data=data_str, verify=False, timeout=(12, 15))
             if resp.status_code == 200:
                 rj = resp.json()
@@ -1897,7 +1978,10 @@ class GarenaClient:
                 ("clan_id", str(clan_id)),
                 ("region", reg),
             ])
-            url = f"{Config.EXTERNAL_JOIN_URL}?{q}"
+            ext_url = str(getattr(Config, "EXTERNAL_JOIN_URL", "") or "").strip()
+            if not ext_url:
+                return False, "External join disabled"
+            url = f"{ext_url}?{q}"
             r = self.session.get(url, verify=False, timeout=(12, 12))
             if r.status_code != 200:
                 return False, f"External join HTTP {r.status_code}"
@@ -1956,6 +2040,12 @@ class GarenaClient:
                     err = self._clan_error_from_response(r)
                     if err is not None:
                         direct_msg = f"Server rejected join: {err}"
+                        up_err = str(err).upper()
+                        if "ALREADY_IN" in up_err or "SAME_CLAN" in up_err:
+                            if self._clan_is_member(cid_int, jwt_token, base, rel, acct_id):
+                                return True, f"Already in Guild {cid_str} (verified member)"
+                            if self._clan_is_pending(cid_int, jwt_token, base):
+                                return True, f"Join request already pending for Guild {cid_str} (Pending Approval)"
                     else:
                         if self._clan_is_member(cid_int, jwt_token, base, rel, acct_id):
                             return True, f"Joined Guild {cid_str} (verified member)"
@@ -1968,10 +2058,17 @@ class GarenaClient:
                     except Exception:
                         msg_txt = ""
                     direct_msg = f"Direct join HTTP {r.status_code}" + (f" ({msg_txt})" if msg_txt else "")
+                    up_txt = msg_txt.upper()
+                    if ("ALREADY_IN" in up_txt or "SAME_CLAN" in up_txt) and jwt_token and base:
+                        if self._clan_is_member(cid_int, jwt_token, base, rel, acct_id):
+                            return True, f"Already in Guild {cid_str} (verified member)"
+                        if self._clan_is_pending(cid_int, jwt_token, base):
+                            return True, f"Join request already pending for Guild {cid_str} (Pending Approval)"
             except Exception as exc:
                 direct_msg = f"Direct join error: {str(exc)[:100]}"
 
-        if allow_external and uid and password:
+        ext_url = str(getattr(Config, "EXTERNAL_JOIN_URL", "") or "").strip()
+        if allow_external and uid and password and ext_url:
             ext_ok, ext_msg = self._external_join(
                 cid_int, cid_str, reg_upper, uid, password, jwt_token, base, rel, acct_id,
             )
@@ -2428,126 +2525,149 @@ class AccountGenerator:
         group_id: str = "",
         workers: int = GEN_MAX_WORKERS,
     ) -> List[Dict[str, Any]]:
+        global _GEN_ACTIVE_EVENT
         cls.last_rate_limited = False
         cls.last_error = ""
-        results: List[Dict[str, Any]] = []
-        errs: List[str] = []
-        cb_lock = threading.Lock()
-        done_lock = threading.Lock()
-        done_counter = [0]
-        clean_prefix = normalize_name_prefix(prefix)
-        target_count = max(1, int(count or 4))
-        proxy_cnt = get_proxy_count()
-
-        def _emit(msg: str):
-            if callback:
-                with cb_lock:
-                    callback(msg)
-
-        # Pre-warm version config once before workers start
+        if not _GEN_RUN_LOCK.acquire(blocking=False):
+            cls.last_error = "Generation already in progress"
+            return []
+        cancel_ev = threading.Event()
+        _GEN_ACTIVE_EVENT = cancel_ev
         try:
-            fetch_version_config(region)
-        except Exception:
-            pass
+            results: List[Dict[str, Any]] = []
+            errs: List[str] = []
+            cb_lock = threading.Lock()
+            done_lock = threading.Lock()
+            done_counter = [0]
+            clean_prefix = normalize_name_prefix(prefix)
+            target_count = max(1, int(count or 4))
+            with _IP_LOCK:
+                _proxy_snapshot = list(_PROXY_LIST_CACHE)
+            proxy_cnt = sum(1 for _p in _proxy_snapshot if _proxy_is_usable(_p))
 
-        mode_label = "Active" if active_mode else "Non-Active"
-        egress_desc = f"{proxy_cnt} proxies" if proxy_cnt > 0 else "Parallel Direct-IP"
-        _emit(f"Initializing {mode_label} Generator ({target_count} bots, {egress_desc}, Region: {region})...")
+            def _emit(msg: str):
+                if callback:
+                    with cb_lock:
+                        callback(msg)
 
-        def _worker(slot_num: int) -> Optional[Dict[str, Any]]:
-            p_url = _pick_egress_proxy()
-            sess = _build_session(proxy_url=p_url)
-            local_errs: List[str] = []
-            start_time = time.time()
+            # Pre-warm version config once before workers start
             try:
-                _emit(f"Generating bot #{slot_num} ({clean_prefix}<random>)...")
-                acc = cls.create_one(
-                    region=region, prefix=clean_prefix, session=sess, active_mode=active_mode,
-                    bio=bio, clan_id=clan_id, error_out=local_errs, proxy_url=p_url,
-                    owner_username=owner_username, group_id=group_id,
-                )
-                if acc:
-                    latency_ms = int((time.time() - start_time) * 1000)
-                    if p_url:
-                        _record_proxy_success(p_url, latency_ms)
-                    with done_lock:
-                        done_counter[0] += 1
-                        cur_done = done_counter[0]
-                    j_tag = " | Clan Join Sent" if acc.get("clan_joined") else (f" | Clan Warn: {acc.get('clan_join_msg')}" if acc.get("clan_join_msg") else "")
-                    _emit(f"[CREATED_OK] {cur_done}/{target_count} Created: {acc.get('name')} | UID: {acc.get('uid')}{j_tag}")
-                    return acc
+                fetch_version_config(region)
+            except Exception:
+                pass
 
-                reason = local_errs[-1] if local_errs else (cls.last_error or "unknown error")
-                if "429" in reason or cls.last_rate_limited:
-                    cls.last_rate_limited = True
-                    _emit(f"[RATE-LIMIT] Bot #{slot_num} rejected upstream — retrying reactively...")
+            mode_label = "Active" if active_mode else "Non-Active"
+            egress_desc = f"{proxy_cnt} proxies" if proxy_cnt > 0 else "Parallel Direct-IP"
+            _emit(f"Initializing {mode_label} Generator ({target_count} bots, {egress_desc}, Region: {region})...")
 
-                if p_url:
-                    _record_proxy_failure(p_url, reason)
-                _emit(f"[WARN] Retrying bot #{slot_num} ({reason})...")
-                p_url2 = _pick_egress_proxy(exclude={p_url} if p_url else None)
-                sess2 = _build_session(proxy_url=p_url2)
-                retry_start = time.time()
+            def _worker(slot_num: int) -> Optional[Dict[str, Any]]:
+                _GEN_LOCAL.cancel_event = cancel_ev
+                p_url = _pick_egress_proxy()
+                sess = _build_session(proxy_url=p_url)
+                local_errs: List[str] = []
+                start_time = time.time()
                 try:
-                    retry_acc = cls.create_one(
-                        region=region, prefix=clean_prefix, session=sess2, active_mode=active_mode,
-                        bio=bio, clan_id=clan_id, error_out=local_errs, proxy_url=p_url2,
+                    if _gen_cancelled():
+                        return None
+                    _emit(f"Generating bot #{slot_num} ({clean_prefix}<random>)...")
+                    acc = cls.create_one(
+                        region=region, prefix=clean_prefix, session=sess, active_mode=active_mode,
+                        bio=bio, clan_id=clan_id, error_out=local_errs, proxy_url=p_url,
                         owner_username=owner_username, group_id=group_id,
                     )
-                finally:
+                    if acc:
+                        latency_ms = int((time.time() - start_time) * 1000)
+                        if p_url:
+                            _record_proxy_success(p_url, latency_ms)
+                        with done_lock:
+                            done_counter[0] += 1
+                            cur_done = done_counter[0]
+                        j_tag = " | Clan Join Sent" if acc.get("clan_joined") else (f" | Clan Warn: {acc.get('clan_join_msg')}" if acc.get("clan_join_msg") else "")
+                        _emit(f"[CREATED_OK] {cur_done}/{target_count} Created: {acc.get('name')} | UID: {acc.get('uid')}{j_tag}")
+                        return acc
+
+                    reason = local_errs[-1] if local_errs else (cls.last_error or "unknown error")
+                    if "429" in reason or cls.last_rate_limited:
+                        cls.last_rate_limited = True
+                        _emit(f"[RATE-LIMIT] Bot #{slot_num} rejected upstream — retrying reactively...")
+
+                    if p_url:
+                        _record_proxy_failure(p_url, reason)
+                    if _gen_cancelled():
+                        return None
+                    _emit(f"[WARN] Retrying bot #{slot_num} ({reason})...")
+                    p_url2 = _pick_egress_proxy(exclude={p_url} if p_url else None)
+                    sess2 = _build_session(proxy_url=p_url2)
+                    retry_start = time.time()
                     try:
-                        sess2.close()
+                        retry_acc = cls.create_one(
+                            region=region, prefix=clean_prefix, session=sess2, active_mode=active_mode,
+                            bio=bio, clan_id=clan_id, error_out=local_errs, proxy_url=p_url2,
+                            owner_username=owner_username, group_id=group_id,
+                        )
+                    finally:
+                        try:
+                            sess2.close()
+                        except Exception:
+                            pass
+                    if retry_acc:
+                        latency_ms = int((time.time() - retry_start) * 1000)
+                        if p_url2:
+                            _record_proxy_success(p_url2, latency_ms)
+                        with done_lock:
+                            done_counter[0] += 1
+                            cur_done = done_counter[0]
+                        j_tag = " | Clan Join Sent" if retry_acc.get("clan_joined") else ""
+                        _emit(f"[CREATED_OK] {cur_done}/{target_count} Created: {retry_acc.get('name')} | UID: {retry_acc.get('uid')}{j_tag}")
+                        return retry_acc
+                    if p_url2:
+                        _record_proxy_failure(p_url2, local_errs[-1] if local_errs else "retry failed")
+                    if local_errs:
+                        errs.append(local_errs[-1])
+                    if "429" in (local_errs[-1] if local_errs else ""):
+                        cls.last_rate_limited = True
+                    return None
+                finally:
+                    _GEN_LOCAL.cancel_event = None
+                    try:
+                        sess.close()
                     except Exception:
                         pass
-                if retry_acc:
-                    latency_ms = int((time.time() - retry_start) * 1000)
-                    if p_url2:
-                        _record_proxy_success(p_url2, latency_ms)
-                    with done_lock:
-                        done_counter[0] += 1
-                        cur_done = done_counter[0]
-                    j_tag = " | Clan Join Sent" if retry_acc.get("clan_joined") else ""
-                    _emit(f"[CREATED_OK] {cur_done}/{target_count} Created: {retry_acc.get('name')} | UID: {retry_acc.get('uid')}{j_tag}")
-                    return retry_acc
-                if p_url2:
-                    _record_proxy_failure(p_url2, local_errs[-1] if local_errs else "retry failed")
-                if local_errs:
-                    errs.append(local_errs[-1])
-                if "429" in (local_errs[-1] if local_errs else ""):
-                    cls.last_rate_limited = True
-                return None
-            finally:
-                try:
-                    sess.close()
-                except Exception:
-                    pass
 
-        # Always deploy in parallel — direct-IP and proxied squads use the same fast path.
-        pool = get_shared_generator_pool()
-        futures = [pool.submit(_worker, idx) for idx in range(1, target_count + 1)]
-        for fut in as_completed(futures):
-            try:
-                acc = fut.result()
-                if acc:
-                    results.append(acc)
-            except Exception as exc:
-                errs.append(str(exc)[:120])
-
-        # Top-up pass for any slot that failed due to a transient upstream error.
-        missing = target_count - len(results)
-        if missing > 0:
-            _emit(f"[RETRY] Topping up {missing} remaining bot(s)...")
-            topup_futs = [pool.submit(_worker, len(results) + i + 1) for i in range(missing)]
-            for fut in as_completed(topup_futs):
+            # Always deploy in parallel — direct-IP and proxied squads use the same fast path.
+            pool = get_shared_generator_pool()
+            futures = [pool.submit(_worker, idx) for idx in range(1, target_count + 1)]
+            for fut in as_completed(futures):
                 try:
                     acc = fut.result()
-                    if acc and len(results) < target_count:
+                    if acc:
                         results.append(acc)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    errs.append(str(exc)[:120])
 
-        if not results and errs:
-            cls.last_error = errs[-1]
-            _emit(f"[DIAG] Upstream reason: {errs[-1]}")
-        _emit(f"Generated {len(results)}/{target_count} ◤PG◢ E-SPORTS accounts successfully.")
-        return results
+            # Top-up pass for any slot that failed due to a transient upstream error.
+            missing = target_count - len(results)
+            if missing > 0 and not _gen_cancelled():
+                _emit(f"[RETRY] Topping up {missing} remaining bot(s)...")
+                topup_futs = [pool.submit(_worker, len(results) + i + 1) for i in range(missing)]
+                for fut in as_completed(topup_futs):
+                    try:
+                        acc = fut.result()
+                        if acc and len(results) < target_count:
+                            results.append(acc)
+                    except Exception:
+                        pass
+
+            if not results and errs:
+                cls.last_error = errs[-1]
+                _emit(f"[DIAG] Upstream reason: {errs[-1]}")
+            msg_done = f"Generated {len(results)}/{target_count} ◤PG◢ E-SPORTS accounts successfully."
+            _emit(msg_done)
+            return results
+        finally:
+            if _GEN_ACTIVE_EVENT is cancel_ev:
+                _GEN_ACTIVE_EVENT = None
+            try:
+                _GEN_RUN_LOCK.release()
+            except RuntimeError:
+                pass
