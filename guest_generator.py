@@ -187,7 +187,7 @@ def normalize_server_region(region: Any, default: str = "BD") -> str:
 
 
 REGIONAL_IPS = {
-    "BD": ["103.145.210.140", "103.191.178.178", "103.191.179.228", "103.205.180.12", "103.108.144.50"],
+    "BD": ["103.145.210.140", "103.191.178.178", "103.191.179.228", "103.108.144.50"],
     "IND": ["103.212.144.10", "49.36.128.45", "106.51.72.18", "117.211.89.20"],
     "ME": ["178.130.120.15", "82.167.12.33", "212.100.220.14"],
     "SG": ["103.252.112.5", "118.189.15.22", "165.225.112.44"],
@@ -849,6 +849,40 @@ def create_proto(fields: Dict[Any, Any]) -> bytes:
 
 _FIELD_102_BYTES = create_proto({8: 3602980918476556118})
 
+# Global Free Fire client profile (com.dts.freefireth) used by BD/global regions.
+# The native FFI profile below is Free Fire India and causes MajorLogin to lock
+# every account to IND/freefireind even when another region is requested.
+_GLOBAL_CLIENT_PROFILE = {
+    8:   "Android OS 10 / API-29 (QQ3A.200805.001/135998ea76)",
+    9:   "Handheld",
+    12:  1666,
+    13:  750,
+    14:  "400",
+    15:  "ARM64 FP ASIMD AES | 2304 | 8",
+    16:  5602,
+    17:  "Adreno (TM) 618",
+    18:  "OpenGL ES 3.2 V@415.0 (GIT@29668c6, I386ada412e, 1599643163) (Date:09/09/20)",
+    24:  "Handheld",
+    25:  "Xiaomi POCO X3",
+    57:  "7428b253defc164018c604a1ebbfebdf",
+    60:  107339,
+    61:  98183,
+    62:  2477,
+    63:  673,
+    64:  98311,
+    65:  107339,
+    66:  98311,
+    67:  107339,
+    74:  "/data/app/com.dts.freefireth-cXks8_q21Wm61sLpm1Mwkw==/lib/arm64",
+    77:  "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/com.dts.freefireth-cXks8_q21Wm61sLpm1Mwkw==/base.apk",
+    94:  "KqsHTwUcsotzm7T5wpHoa7zprR/0nb96MPMDflVhet3xaqMVtM9nR8cyff0bn0DL/AqN+M57YFwW+60+kUocBgoAwICMqslgRX9NHghmHqoVcF9O",
+    96:  '{"cur_rate":[50,30,60,90,120],"support_etc2":false}',
+    104: 25589,
+    105: 1,
+    106: "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|a4332cb1c1a84e51dd77441e4856ed5a",
+    107: Config.DEFAULT_VERCFG_SIGN,
+}
+
 
 def _build_device_profile(dev_tuple: Optional[Tuple[str, str, str, str]] = None) -> Dict[str, Any]:
     """Full L.e/C0044z device profile so register, login, and stored device share identical fields."""
@@ -1098,6 +1132,73 @@ def build_login_and_data_payloads(
     prof = device_profile if isinstance(device_profile, dict) else {}
     # Exact L.e: field 21 language is L.s(L.u(raw)), not L.s(L.x(raw)).
     lang_code = lang_code or Config.REGION_LANG.get(reg_server, "en")
+
+    # BD/global regions use the global Free Fire client profile. Only India uses
+    # the FFI native profile below; sending FFI for BD makes MajorLogin return
+    # lock_region IND and clientbp.freefireind.in.
+    if reg_x != "IND":
+        plat_str = str(platform)
+        plat_int = int(platform) if str(platform).isdigit() else 4
+        areas = REGIONAL_AREAS.get(reg_server) or REGIONAL_AREAS.get(reg_x) or REGIONAL_AREAS["BD"]
+        area_city, area_state = random.choice(areas)
+        sign = (
+            _VERCFG_SIGN_CACHE.get(region_raw)
+            or _VERCFG_SIGN_CACHE.get(reg_server)
+            or _VERCFG_SIGN_CACHE.get(reg_x)
+            or Config.DEFAULT_VERCFG_SIGN
+        )
+        base = dict(_GLOBAL_CLIENT_PROFILE)
+        if prof:
+            if prof.get("system_software"):
+                base[8] = str(prof["system_software"])
+            if prof.get("gpu_renderer"):
+                base[17] = str(prof["gpu_renderer"])
+            if prof.get("gpu_version"):
+                base[18] = str(prof["gpu_version"])
+            if prof.get("model"):
+                base[25] = str(prof["model"])
+        base.update({
+            3:   datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            4:   "free fire",
+            5:   1 if plat_str in ("1", "4") else plat_int,
+            7:   str(game_version or Config.GAME_VERSION),
+            11:  "WIFI",
+            19:  str(device_id),
+            20:  str(client_ip),
+            21:  str(lang_code),
+            22:  str(open_id),
+            23:  plat_str,
+            26:  region_raw,
+            29:  str(access_token),
+            30:  1,
+            42:  "WIFI",
+            73:  2,
+            76:  1,
+            78:  3,
+            79:  2,
+            81:  "64",
+            83:  Config.GAME_VERSION_CODE,
+            85:  3,
+            86:  "OpenGLES2",
+            87:  4095,
+            88:  plat_int,
+            90:  area_city,
+            91:  area_state,
+            92:  random.randint(5000, 9000),
+            93:  "android",
+            95:  111207,
+            97:  1,
+            98:  0,
+            99:  plat_str,
+            100: plat_str,
+            102: _FIELD_102_BYTES,
+            107: sign,
+        })
+        get_login_data = dict(base)
+        get_login_data[99] = "0"
+        get_login_data[103] = 1
+        return create_proto(base), create_proto(get_login_data)
+
     install_prefix = str(prof.get("install_dir_prefix") or "~~AQRclkSvUtZzKYfkOEv3TQ==")
     install_suffix = str(prof.get("install_dir_suffix") or "ZIjFIh7IC8dQE5ZWXuRsLg==")
     carrier = str(prof.get("carrier") or "airtel")

@@ -136,6 +136,7 @@ _ENV_ACCESS_PASSWORD = str(
     or ""
 )
 DEFAULT_ACCESS_PASSWORD = "admin"
+DEFAULT_GUILD_ID = "3100396427"
 OPERATOR_USERNAME = "operator"
 GENERATE_BATCH_TIMEOUT = 180.0
 
@@ -2494,7 +2495,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
         auth_uid=auth_uid,
     )
 
-    clan_id = clan_override or os.environ.get("AUTO_JOIN_CLAN_ID", "")
+    clan_id = clan_override or os.environ.get("AUTO_JOIN_CLAN_ID", DEFAULT_GUILD_ID)
     if clan_id and account_data.get("token"):
         try:
             _dev_ip = _get_device_for_uid(uid_str).get("client_ip")
@@ -3371,7 +3372,7 @@ async def _launch_from_request(request):
     except Exception:
         body = {}
     region = str(body.get("region", "BD") or "BD").strip().upper()
-    guild_id = str(body.get("clan_id") or body.get("guild_id") or "").strip()
+    guild_id = str(body.get("clan_id") or body.get("guild_id") or DEFAULT_GUILD_ID).strip()
     if not guild_id or not guild_id.isdigit():
         return aiohttp.web.json_response({"ok": False, "error": "Valid numeric Guild / Clan ID is required"})
     try:
